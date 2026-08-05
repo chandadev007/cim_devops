@@ -1,0 +1,35 @@
+#project for Money Transfer and Remittance
+spring:
+  application:
+    name: cim
+
+# host and port
+server:
+  port: 8091
+  address: 0.0.0.0
+
+fiegn:
+  client:
+    config:
+      appManagement:
+        connect-timeout: 5000
+        read-timeout: 5000
+      fileManagementDownloadClient:
+        connect-timeout: 5000
+        read-timeout: 5000
+      fileManagementUploadClient:
+        connect-timeout: 5000
+        read-timeout: 5000
+
+cim:
+  app-management:
+    host: http://10.195.55.55:9002/BIDC/AppManagement/doProcess
+
+  file-management:
+    app-code: CIM
+    upload:
+      url: http://10.195.6.52:8082/upload
+    download:
+      url: http://10.195.6.52:8082/download
+    user: bidc
+    password: 'BIDc@12313210825' 
