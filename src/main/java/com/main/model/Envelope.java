@@ -1,0 +1,143 @@
+package com.main.model;
+
+import java.util.List;
+
+public class Envelope {
+    public String id;
+    public String envNo;
+    public String branchId;
+    public String unitCode;
+    public String customerCif;
+    public String customerName;
+    public String receiveDate;
+    public String registerDate;
+    public String address;
+    public String status;
+    public String boxId;
+    private String receiptSheet;
+
+    public List<Mortgage> mortgages;
+    public List<Collateral> collaterals;
+    public List<UserHistory> userHistories;
+
+    public String getId() {
+        return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    public String getCustomerCif() {
+        return customerCif;
+    }
+
+    public void setCustomerCif(String customerCif) {
+        this.customerCif = customerCif;
+    }
+
+    public String getCustomerName() {
+        return customerName;
+    }
+
+    public void setCustomerName(String customerName) {
+        this.customerName = customerName;
+    }
+
+    public String getReceiveDate() {
+        return receiveDate;
+    }
+
+    public void setReceiveDate(String receiveDate) {
+        this.receiveDate = receiveDate;
+    }
+
+    public String getRegisterDate() {
+        return registerDate;
+    }
+
+    public void setRegisterDate(String registerDate) {
+        this.registerDate = registerDate;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public String getEnvNo() {
+        return envNo;
+    }
+
+    public void setEnvNo(String envNo) {
+        this.envNo = envNo;
+    }
+
+    public String getBranchId() {
+        return branchId;
+    }
+
+    public void setBranchId(String branchId) {
+        this.branchId = branchId;
+    }
+
+    public String getUnitCode() {
+        return unitCode;
+    }
+
+    public void setUnitCode(String unitCode) {
+        this.unitCode = unitCode;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public String getBoxId() {
+        return boxId;
+    }
+
+    public void setBoxId(String boxId) {
+        this.boxId = boxId;
+    }
+
+    public List<Mortgage> getMortgages() {
+        return mortgages;
+    }
+
+    public void setMortgages(List<Mortgage> mortgages) {
+        this.mortgages = mortgages;
+    }
+
+    public List<Collateral> getCollaterals() {
+        return collaterals;
+    }
+
+    public void setCollaterals(List<Collateral> collaterals) {
+        this.collaterals = collaterals;
+    }
+
+    public List<UserHistory> getUserHistories() {
+        return userHistories;
+    }
+
+    public void setUserHistories(List<UserHistory> userHistories) {
+        this.userHistories = userHistories;
+    }
+
+    public String getReceiptSheet() {
+        return receiptSheet;
+    }
+
+    public void setReceiptSheet(String receiptSheet) {
+        this.receiptSheet = receiptSheet;
+    }
+
+}

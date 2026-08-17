@@ -2,11 +2,11 @@ package com.main.controller;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,6 +20,7 @@ import com.main.model.UserInchargeApp;
 import com.main.model.UserInformation;
 import com.main.model.UserRole;
 import com.main.service.AppManagementGateWay;
+import com.main.service.EnvelopeService;
 import com.main.service.FileManagementGateway;
 import com.main.utils.Utilities;
 
@@ -30,19 +31,54 @@ import tools.jackson.databind.ObjectMapper;
 @RequestMapping("/cim")
 public class BaseApiController {
 
-    @Value("{cim.file-management.app-code}")
+    @Value("${cim.file-management.app-code}")
     private String appCode;
+
+    // Role
+    @Value("${cim.role.admin}")
+    private String roleAdmin;
+
+    @Value("${cim.role.icd-inputter}")
+    private String roleIcdInputter;
+
+    @Value("${cim.role.icd-authorizer}")
+    private String roleIcdAuthorizer;
+
+    @Value("${cim.role.cmd-inputter}")
+    private String roleCmdInputter;
+
+    @Value("${cim.role.cmd-authorizer}")
+    private String roleCmdAuthorizer;
+
+    @Value("${cim.role.csd-inputter}")
+    private String roleCsdInputter;
+
+    @Value("${cim.role.csd-authorizer}")
+    private String roleCsdAuthorizer;
+
+    @Value("${cim.role.rmd-inputter}")
+    private String roleRmdInputter;
+
+    @Value("${cim.role.rmd-authorizer}")
+    private String roleRmdAuthorizer;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final FileManagementGateway fileManagementGateway;
     private final AppManagementGateWay appManagementGateWay;
     private final Utilities utilities;
 
+    // controller
+    private final UtilitiesController utilitiesController;
+    private final EnvelopeController envelopeController;
+
     public BaseApiController(FileManagementGateway fileManagementGateway, AppManagementGateWay appManagementGateWay,
-            Utilities utilities) {
+            Utilities utilities, EnvelopeService envelopeService) {
         this.fileManagementGateway = fileManagementGateway;
         this.appManagementGateWay = appManagementGateWay;
         this.utilities = utilities;
+
+        this.utilitiesController = new UtilitiesController(appManagementGateWay, utilities, envelopeService);
+        this.envelopeController = new EnvelopeController(utilities, envelopeService);
     }
 
     @PostMapping(value = "/upload")
@@ -126,8 +162,241 @@ public class BaseApiController {
                 userName = lastName + " " + firstName;
             }
 
-            return ResponseEntity.status(HttpStatus.OK)
-                    .body(Map.of("error", "0", "errorDetail", "Service successfuly up"));
+            return switch (msgId) {
+
+                // cim_001 : GET LIST STAFF BY UNIT
+                case "cim_001" -> {
+                    yield utilitiesController.cim_001(data, unitCode);
+                }
+
+                // cim_002 : GET LIST MORTGAGE TYPE
+                case "cim_002" -> {
+                    yield utilitiesController.cim_002(data);
+                }
+
+                // cim_101 : ENVELOPE_CREATE
+                case "cim_101" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleIcdInputter.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_101(data, branchId, unitCode, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                // cim_102 : ENVELOPE_EDIT
+                case "cim_102" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleIcdInputter.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_102(data, branchId, unitCode, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                // cim_103 : ENVELOPE_DETAIL
+                case "cim_103" -> {
+                    yield envelopeController.cim_103(data);
+                }
+
+                // cim_104 : ENVELOPE_LIST
+                case "cim_104" -> {
+                    if (userRoles.size() > 0) {
+                        String roleName = userRoles.get(0).getRoleCode();
+                        yield envelopeController.cim_104(data, branchId, unitCode, userId, roleName);
+                    } else {
+                        yield envelopeController.cim_104(data, branchId, unitCode, userId, "");
+                    }
+                }
+
+                // cim_105 : Envelope approve by ICD_Authorizer
+                case "cim_105" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleIcdAuthorizer.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_105(data, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                // cim_106 : Envelope reject by ICD_Authorizer
+                case "cim_106" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleIcdAuthorizer.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_106(data, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                // cim_107 : Envelope approve by CMD_Inputter
+                case "cim_107" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleCmdInputter.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_107(data, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                // cim_108 : Envelope reject by CMD_Inputter
+                case "cim_108" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleCmdInputter.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_108(data, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                // cim_109 : Envelope approve by CMD_Authorizer
+                case "cim_109" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleCmdAuthorizer.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_109(data, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                // cim_110 : Envelope reject by CMD_Authorizer
+                case "cim_110" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleCmdAuthorizer.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_110(data, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                // cim_111 : Envelope approve by CSD_Inputter
+                case "cim_111" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleCsdInputter.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_111(data, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                // cim_112 : Envelope reject by CSD_Inputter
+                case "cim_112" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleCsdInputter.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_112(data, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                // cim_113 : Envelope approve by CSD_Authorizer
+                case "cim_113" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleCsdAuthorizer.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_113(data, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                // cim_114 : Envelope reject by CSD_Authorizer
+                case "cim_114" -> {
+                    long count = Optional.ofNullable(userRoles)
+                            .orElse(Collections.emptyList())
+                            .stream()
+                            .filter(role -> roleAdmin.equalsIgnoreCase(role.getRoleCode()) ||
+                                    roleCsdAuthorizer.equalsIgnoreCase(role.getRoleCode()))
+                            .count();
+
+                    if (count > 0) {
+                        yield envelopeController.cim_114(data, userId, userName);
+                    } else {
+                        yield ResponseEntity.status(HttpStatus.OK)
+                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
+                    }
+                }
+
+                default -> ResponseEntity.status(HttpStatus.OK)
+                        .body(utilities.buildErrorJson("The process are not matching"));
+            };
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.OK)

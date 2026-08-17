@@ -35,7 +35,8 @@ public class AppManagementGateWay {
         try {
             // 1. Validate Token
             JsonNode tokenResponse = mapper.readTree(appManagementClient
-                    .doProcess(mapper.writeValueAsString(Map.of("messageId", "02", "userId", userId, "token", token))));
+                    .doProcess(
+                            mapper.writeValueAsString(Map.of("messageId", "02", "userId", userId, "jwtToken", token))));
             if (!"0".equalsIgnoreCase(tokenResponse.path("errorCode").asText(""))) {
                 return utilities.buildErrorJson(tokenResponse.path("errorDetail").asText("Invalid user credential"));
             }
@@ -71,11 +72,31 @@ public class AppManagementGateWay {
             return mapper.writeValueAsString(responseObj);
 
         } catch (feign.RetryableException e) {
-            return utilities.buildErrorJson("Upload gateway unavailable/timeout: " + e.getMessage());
+            return utilities.buildErrorJson("App management gateway unavailable/timeout: " + e.getMessage());
         } catch (feign.FeignException.InternalServerError e) {
-            return utilities.buildErrorJson("Upload gateway internal server error: " + e.getMessage());
+            return utilities.buildErrorJson("App management gateway internal server error: " + e.getMessage());
         } catch (Exception e) {
-            return utilities.buildErrorJson("Upload gateway error: " + e.getMessage());
+            return utilities.buildErrorJson("App management gateway error: " + e.getMessage());
+        }
+    }
+
+    public String getListStaffByUnit(String unitCode) {
+        if (unitCode == null || unitCode.isEmpty()) {
+            return utilities.buildErrorJson("Unit is missing");
+        }
+
+        try {
+            JsonNode resoNode = mapper.readTree(appManagementClient
+                    .doProcess(mapper.writeValueAsString(Map.of("messageId", "05", "unitCode", unitCode))));
+
+            return mapper.writeValueAsString(resoNode);
+        } catch (feign.RetryableException e) {
+            return utilities.buildErrorJson("App management gateway unavailable/timeout: " + e.getMessage());
+        } catch (feign.FeignException.InternalServerError e) {
+            return utilities.buildErrorJson("App management gateway internal server error: " + e.getMessage());
+        } catch (Exception e) {
+            e.printStackTrace();
+            return utilities.buildErrorJson("App management gateway error: " + e.getMessage());
         }
     }
 

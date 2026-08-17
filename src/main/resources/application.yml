@@ -3,6 +3,28 @@ spring:
   application:
     name: cim
 
+  datasource:
+    applicationdb:
+      url: jdbc:oracle:thin:@//10.195.55.48:1521/TESTAPPDB
+      username: internaldb
+      password: internaldb
+      driver-class-name: oracle.jdbc.OracleDriver
+      schema: internaldb
+      catalog-name: PKG_CIM
+      hikari:
+        maximum-pool-size: 10
+        pool-name: ApplicationHikariPool
+        connection-test-query: SELECT 1 FROM DUAL
+    collateraldb:
+      url: jdbc:oracle:thin:@//10.195.6.80:1521/orcl
+      username: bidcsmartpos
+      password: bidcsmartpos
+      driver-class-name: oracle.jdbc.OracleDriver
+      hikari:
+        maximum-pool-size: 10
+        pool-name: CollateralHikariPool
+        connection-test-query: SELECT 1 FROM DUAL
+
 # host and port
 server:
   port: 8091
@@ -33,3 +55,15 @@ cim:
       url: http://10.195.6.52:8082/download
     user: bidc
     password: 'BIDc@12313210825' 
+
+  role:
+    admin: Admin
+    icd-inputter: ICD_Inputter
+    icd-authorizer: ICD_Authorizer
+    cmd-inputter: CMD_Inputter
+    cmd-authorizer: CMD_Authorizer
+    csd-inputter: CSD_Inputter
+    csd-authorizer: CSD_Authorizer
+    rmd-inputter: RMD_Inputter
+    rmd-authorizer: RMD_Authorizer
+    
