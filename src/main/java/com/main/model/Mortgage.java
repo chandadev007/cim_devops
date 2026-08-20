@@ -1,15 +1,15 @@
 package com.main.model;
 
 public class Mortgage {
-    public String mortgageId;
-    public String mortgageType;
-    public String mortgageRef;
-    public String qty;
-    public String original;
-    public String trueCopy;
-    public String copySign;
-    public String copy;
-    public String status;
+    private String mortgageId;
+    private String mortgageType;
+    private String mortgageRef;
+    private String qty;
+    private String original;
+    private String trueCopy;
+    private String copySign;
+    private String copy;
+    private String status;
 
     public String getStatus() {
         return status;

@@ -4,7 +4,7 @@ public class TemplateResponseWithPagination<T> {
     private String error;
     private String errorDetail;
     private T data;
-    public Pagination pageable;
+    private Pagination pageable;
 
     public String getError() {
         return error;

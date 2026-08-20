@@ -84,9 +84,10 @@ public class EnvelopeController {
                     String qty = collateral.path("qty").asText();
                     String amountValuation = collateral.path("amountValuation").asText();
                     String issuedDate = collateral.path("issuedDate").asText();
+                    String collStatus = collateral.path("collStatus").asText();
 
                     envelopeService.collateralCreate(outEnvId, collateralNo, collateralType, original,
-                            qty, amountValuation, issuedDate);
+                            qty, amountValuation, issuedDate, collStatus);
                 }
             }
 
@@ -157,10 +158,11 @@ public class EnvelopeController {
                     String qty = collateral.path("qty").asText();
                     String amountValuation = collateral.path("amountValuation").asText();
                     String issuedDate = collateral.path("issuedDate").asText();
+                    String collStatus = collateral.path("collStatus").asText();
                     String status = collateral.path("status").asText();
 
                     envelopeService.collateralEdit(envId, collateralId, collateralNo, collateralType, original,
-                            qty, amountValuation, issuedDate, status);
+                            qty, amountValuation, issuedDate, collStatus, status);
                 }
             }
 
@@ -210,11 +212,11 @@ public class EnvelopeController {
             int page = data.path("pageIndex").asInt(1);
             int size = data.path("pageSize").asInt(10);
             String search = data.path("search").asText();
-            String status = data.path("status").asText();
+            String type = data.path("type").asText();
 
-            List<Envelope> envelopes = envelopeService.getEnvelopPageList(page, size, search, roleName, status,
+            List<Envelope> envelopes = envelopeService.getEnvelopPageList(page, size, search, roleName, type,
                     branchId, unitCode, userId);
-            int count = envelopeService.countEnvelopPageList(search, roleName, status,
+            int count = envelopeService.countEnvelopPageList(search, roleName, type,
                     branchId, unitCode, userId);
 
             Pagination pagination = new Pagination();
@@ -256,7 +258,7 @@ public class EnvelopeController {
                         .body(Map.of("error", "1", "errorDetail",
                                 "Envelope ID is required"));
             }
-            String procedureResult = envelopeService.envelopeApprove(envId, "1.1", "");
+            String procedureResult = envelopeService.envelopeApprove(envId, "1.1", "", "");
 
             JsonNode procedureNode = objectMapper.readTree(procedureResult);
             String pResult = procedureNode.path("result").asText();
@@ -317,13 +319,39 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
+            // validate collateral No
+            JsonNode collateralListNode = data.path("collaterals");
+            if (collateralListNode != null) {
+                for (JsonNode collateral : collateralListNode) {
+                    String collateralId = collateral.path("collateralId").asText();
+                    String collateralNo = collateral.path("t24CollateralId").asText();
+
+                    if (collateralId == null || collateralId.isEmpty() || collateralNo == null
+                            || collateralNo.isEmpty()) {
+                        return ResponseEntity.ok()
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .body(Map.of("error", "1", "errorDetail",
+                                        "CollateralId is required"));
+                    }
+
+                    String procedureResult = envelopeService.collateralValidation(collateralNo);
+                    JsonNode procedureNode = objectMapper.readTree(procedureResult);
+                    String pResult = procedureNode.path("p_result").asText();
+                    if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
+                        return ResponseEntity.ok()
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .body(Map.of("error", "1", "errorDetail", pResult));
+                    }
+                }
+            }
+
             if (envId == null || envId.isEmpty()) {
                 return ResponseEntity.ok()
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(Map.of("error", "1", "errorDetail",
                                 "Envelope ID is required"));
             }
-            String procedureResult = envelopeService.envelopeApprove(envId, "2.1", "");
+            String procedureResult = envelopeService.envelopeApprove(envId, "2.1", "", "");
 
             JsonNode procedureNode = objectMapper.readTree(procedureResult);
             String pResult = procedureNode.path("result").asText();
@@ -333,6 +361,16 @@ public class EnvelopeController {
                         .body(Map.of("error", "1", "errorDetail",
                                 "The process failed to execute: " + pResult));
             }
+            // update collateral no
+            if (collateralListNode != null) {
+                for (JsonNode collateral : collateralListNode) {
+                    String collateralId = collateral.path("collateralId").asText();
+                    String collateralNo = collateral.path("t24CollateralId").asText();
+
+                    envelopeService.updateCollateralNo(envId, collateralId, collateralNo);
+                }
+            }
+
             // create user log
             envelopeService.envelopUserLog(envId, userId, userName, "CHECK/APPROVE", comment);
 
@@ -385,13 +423,26 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
+            // collateral list and validate
+            String collateralProcedure = envelopeService.collateralExist(envId);
+            JsonNode collateralNode = objectMapper.readTree(collateralProcedure);
+            String cResult = collateralNode.path("result").asText();
+            if (cResult == null && !"success".equalsIgnoreCase(cResult)) {
+                String pOutput = collateralNode.path("p_output").asText();
+                if (pOutput != null && pOutput.length() > 0) {
+                    return ResponseEntity.ok()
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(Map.of("error", "1", "errorDetail", pOutput));
+                }
+            }
+
             if (envId == null || envId.isEmpty()) {
                 return ResponseEntity.ok()
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(Map.of("error", "1", "errorDetail",
                                 "Envelope ID is required"));
             }
-            String procedureResult = envelopeService.envelopeApprove(envId, "3.1", "");
+            String procedureResult = envelopeService.envelopeApprove(envId, "3.1", "", "");
 
             JsonNode procedureNode = objectMapper.readTree(procedureResult);
             String pResult = procedureNode.path("result").asText();
@@ -453,6 +504,20 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
             String boxId = data.path("boxId").asText();
+            String receiptSheet = data.path("receiptSheet").asText();
+
+            // collateral list and validate
+            String collateralProcedure = envelopeService.collateralExist(envId);
+            JsonNode collateralNode = objectMapper.readTree(collateralProcedure);
+            String cResult = collateralNode.path("result").asText();
+            if (cResult == null && !"success".equalsIgnoreCase(cResult)) {
+                String pOutput = collateralNode.path("p_output").asText();
+                if (pOutput != null && pOutput.length() > 0) {
+                    return ResponseEntity.ok()
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(Map.of("error", "1", "errorDetail", pOutput));
+                }
+            }
 
             if (envId == null || envId.isEmpty()) {
                 return ResponseEntity.ok()
@@ -460,13 +525,13 @@ public class EnvelopeController {
                         .body(Map.of("error", "1", "errorDetail",
                                 "Envelope ID is required"));
             }
-            if (boxId == null || boxId.isEmpty()) {
+            if (boxId == null || boxId.isEmpty() || receiptSheet == null || receiptSheet.isEmpty()) {
                 return ResponseEntity.ok()
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(Map.of("error", "1", "errorDetail",
-                                "Box ID is required"));
+                                "Box ID and Receipt Sheet is required"));
             }
-            String procedureResult = envelopeService.envelopeApprove(envId, "4.1", boxId);
+            String procedureResult = envelopeService.envelopeApprove(envId, "4.1", boxId, receiptSheet);
 
             JsonNode procedureNode = objectMapper.readTree(procedureResult);
             String pResult = procedureNode.path("result").asText();
@@ -528,13 +593,26 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
+            // collateral list and validate
+            String collateralProcedure = envelopeService.collateralExist(envId);
+            JsonNode collateralNode = objectMapper.readTree(collateralProcedure);
+            String cResult = collateralNode.path("result").asText();
+            if (cResult == null && !"success".equalsIgnoreCase(cResult)) {
+                String pOutput = collateralNode.path("p_output").asText();
+                if (pOutput != null && pOutput.length() > 0) {
+                    return ResponseEntity.ok()
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(Map.of("error", "1", "errorDetail", pOutput));
+                }
+            }
+
             if (envId == null || envId.isEmpty()) {
                 return ResponseEntity.ok()
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(Map.of("error", "1", "errorDetail",
                                 "Envelope ID is required"));
             }
-            String procedureResult = envelopeService.envelopeApprove(envId, "5.1", "");
+            String procedureResult = envelopeService.envelopeApprove(envId, "5.1", "", "");
 
             JsonNode procedureNode = objectMapper.readTree(procedureResult);
             String pResult = procedureNode.path("result").asText();
@@ -583,6 +661,89 @@ public class EnvelopeController {
 
             return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.OK)
+                    .body(utilities.buildErrorJson("Error Internal Server"));
+        }
+    }
+
+    // cim_115 : Get list of envelopes my request
+    public ResponseEntity<?> cim_115(JsonNode data, String userId, String branchId, String unitCode, String roleName) {
+        try {
+            int page = data.path("pageIndex").asInt(1);
+            int size = data.path("pageSize").asInt(10);
+            String search = data.path("search").asText();
+            String status = data.path("status").asText();
+            String type = data.path("type").asText();
+
+            List<Envelope> envelopes = envelopeService.getEnvelopeListMyRequests(page, size, search, roleName, type,
+                    status, branchId, unitCode, userId);
+            int count = envelopeService.countEnvelopeListMyRequests(search, roleName, type,
+                    status, branchId,
+                    unitCode, userId);
+
+            Pagination pagination = new Pagination();
+            int totalPages = count / size;
+            if (count % size > 0) {
+                totalPages++;
+            }
+            pagination.setTotalPages(totalPages);
+            pagination.setPageIndex(page);
+            pagination.setPageSize(size);
+            pagination.setFirstPage(1);
+            pagination.setLastPage(totalPages);
+            pagination.setTotalElements(count);
+
+            TemplateResponseWithPagination<List<Envelope>> response = new TemplateResponseWithPagination<>();
+            response.setError("0");
+            response.setErrorDetail("Success");
+            response.setData(envelopes);
+            response.setPageable(pagination);
+
+            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+                    .body(response);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.OK)
+                    .body(utilities.buildErrorJson("Error Internal Server"));
+        }
+    }
+
+    // cim_116 : Get list of envelopes approval
+    public ResponseEntity<?> cim_116(JsonNode data, String userId, String branchId, String unitCode, String roleName) {
+        try {
+            int page = data.path("pageIndex").asInt(1);
+            int size = data.path("pageSize").asInt(10);
+            String search = data.path("search").asText();
+            String type = data.path("type").asText();
+
+            List<Envelope> envelopes = envelopeService.getApprovalEnvelope(page, size, search, type, roleName, branchId,
+                    unitCode, userId);
+            int count = envelopeService.countApprovalEnvelope(search, type, roleName, branchId, unitCode, userId);
+
+            Pagination pagination = new Pagination();
+            int totalPages = count / size;
+            if (count % size > 0) {
+                totalPages++;
+            }
+            pagination.setTotalPages(totalPages);
+            pagination.setPageIndex(page);
+            pagination.setPageSize(size);
+            pagination.setFirstPage(1);
+            pagination.setLastPage(totalPages);
+            pagination.setTotalElements(count);
+
+            TemplateResponseWithPagination<List<Envelope>> response = new TemplateResponseWithPagination<>();
+            response.setError("0");
+            response.setErrorDetail("Success");
+            response.setData(envelopes);
+            response.setPageable(pagination);
+
+            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+                    .body(response);
+
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.OK)

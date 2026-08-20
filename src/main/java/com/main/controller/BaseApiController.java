@@ -20,8 +20,10 @@ import com.main.model.UserInchargeApp;
 import com.main.model.UserInformation;
 import com.main.model.UserRole;
 import com.main.service.AppManagementGateWay;
+import com.main.service.BoxService;
 import com.main.service.EnvelopeService;
 import com.main.service.FileManagementGateway;
+import com.main.service.T24Service;
 import com.main.utils.Utilities;
 
 import tools.jackson.databind.JsonNode;
@@ -70,15 +72,18 @@ public class BaseApiController {
     // controller
     private final UtilitiesController utilitiesController;
     private final EnvelopeController envelopeController;
+    private final BoxController boxController;
 
     public BaseApiController(FileManagementGateway fileManagementGateway, AppManagementGateWay appManagementGateWay,
-            Utilities utilities, EnvelopeService envelopeService) {
+            Utilities utilities, EnvelopeService envelopeService, T24Service t24Service, BoxService boxService) {
         this.fileManagementGateway = fileManagementGateway;
         this.appManagementGateWay = appManagementGateWay;
         this.utilities = utilities;
 
-        this.utilitiesController = new UtilitiesController(appManagementGateWay, utilities, envelopeService);
+        this.utilitiesController = new UtilitiesController(appManagementGateWay, utilities, envelopeService,
+                t24Service);
         this.envelopeController = new EnvelopeController(utilities, envelopeService);
+        this.boxController = new BoxController(utilities, boxService);
     }
 
     @PostMapping(value = "/upload")
@@ -172,6 +177,11 @@ public class BaseApiController {
                 // cim_002 : GET LIST MORTGAGE TYPE
                 case "cim_002" -> {
                     yield utilitiesController.cim_002(data);
+                }
+
+                // cim_003 : GET CIF INFO
+                case "cim_003" -> {
+                    yield utilitiesController.cim_003(data);
                 }
 
                 // cim_101 : ENVELOPE_CREATE
@@ -392,6 +402,31 @@ public class BaseApiController {
                         yield ResponseEntity.status(HttpStatus.OK)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
+                }
+
+                // cim_115 : Get list of envelopes my request
+                case "cim_115" -> {
+                    if (userRoles.size() > 0) {
+                        String roleName = userRoles.get(0).getRoleCode();
+                        yield envelopeController.cim_115(data, userId, branchId, unitCode, roleName);
+                    } else {
+                        yield envelopeController.cim_115(data, userId, branchId, unitCode, "");
+                    }
+                }
+
+                // cim_116 : Get list of envelopes approval
+                case "cim_116" -> {
+                    if (userRoles.size() > 0) {
+                        String roleName = userRoles.get(0).getRoleCode();
+                        yield envelopeController.cim_116(data, userId, branchId, unitCode, roleName);
+                    } else {
+                        yield envelopeController.cim_116(data, userId, branchId, unitCode, "");
+                    }
+                }
+
+                // cim_201: create new box
+                case "cim_201" -> {
+                    yield boxController.cim_201(data, branchId, unitCode, userId, userName);
                 }
 
                 default -> ResponseEntity.status(HttpStatus.OK)

@@ -1,12 +1,12 @@
 package com.main.model;
 
 public class Pagination {
-    public int totalPages;
-    public int totalElements;
-    public int pageIndex;
-    public int pageSize;
-    public int firstPage;
-    public int lastPage;
+    private int totalPages;
+    private int totalElements;
+    private int pageIndex;
+    private int pageSize;
+    private int firstPage;
+    private int lastPage;
 
     public int getTotalPages() {
         return totalPages;

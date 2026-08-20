@@ -1,7 +1,9 @@
 package com.main.controller;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -13,6 +15,7 @@ import com.main.model.TemplateResponse;
 import com.main.model.TemplateSelect;
 import com.main.service.AppManagementGateWay;
 import com.main.service.EnvelopeService;
+import com.main.service.T24Service;
 import com.main.utils.Utilities;
 
 import tools.jackson.databind.JsonNode;
@@ -24,12 +27,14 @@ public class UtilitiesController {
     private final AppManagementGateWay appManagementGateWay;
     private final Utilities utilities;
     private final EnvelopeService envelopeService;
+    private final T24Service t24Service;
 
     public UtilitiesController(AppManagementGateWay appManagementGateWay, Utilities utilities,
-            EnvelopeService envelopeService) {
+            EnvelopeService envelopeService, T24Service t24Service) {
         this.appManagementGateWay = appManagementGateWay;
         this.utilities = utilities;
         this.envelopeService = envelopeService;
+        this.t24Service = t24Service;
     }
 
     // cim_001: get list staff by unit
@@ -90,6 +95,52 @@ public class UtilitiesController {
 
             return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
                     .body(response);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.OK)
+                    .body(utilities.buildErrorJson("Error Internal Server"));
+        }
+    }
+
+    // cim_003: get CIF info
+    public ResponseEntity<?> cim_003(JsonNode data) {
+        try {
+            String cif = data.path("customerCif").asText();
+
+            if (cif != null && !cif.isEmpty()) {
+                List<Map<String, String>> selects = t24Service.getCifInfo(cif);
+
+                Map<String, Object> cifAccountList = new HashMap<>();
+                if (selects.size() > 0) {
+                    cifAccountList.put("customerCif", cif);
+                    cifAccountList.put("customerName", selects.get(0).get("customerName"));
+                    cifAccountList.put("address", selects.get(0).get("address"));
+
+                    List<Map<String, Object>> collateralList = new ArrayList<>();
+                    for (Map<String, String> map : selects) {
+                        Map<String, Object> collateral = new HashMap<>();
+
+                        collateral.put("collateralNo", map.get("collateralNo"));
+                        collateral.put("collStatus", map.get("collStatus"));
+                        collateral.put("amountValuation", map.get("executionValue"));
+                        collateral.put("description", map.get("description"));
+                        collateral.put("issuedDate", map.get("issuedDate"));
+
+                        collateralList.add(collateral);
+                    }
+                    cifAccountList.put("collaterals", collateralList);
+                }
+
+                TemplateResponse<Map<String, Object>> response = new TemplateResponse<>();
+                response.setError("0");
+                response.setErrorDetail("Successfully retrieved CIF info");
+                response.setData(cifAccountList);
+
+                return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+                        .body(response);
+            }
+            return ResponseEntity.status(HttpStatus.OK)
+                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.OK)

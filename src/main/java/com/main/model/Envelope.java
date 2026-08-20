@@ -3,18 +3,23 @@ package com.main.model;
 import java.util.List;
 
 public class Envelope {
-    public String id;
-    public String envNo;
-    public String branchId;
-    public String unitCode;
-    public String customerCif;
-    public String customerName;
-    public String receiveDate;
-    public String registerDate;
-    public String address;
-    public String status;
+    private String id;
+    private String envNo;
+    private String branchId;
+    private String unitCode;
+    private String customerCif;
+    private String customerName;
+    private String receiveDate;
+    private String registerDate;
+    private String address;
+    private String status;
     public String boxId;
     private String receiptSheet;
+    private String type;
+
+    private String submittedDate;
+    private String actionBy;
+    private String actionDate;
 
     public List<Mortgage> mortgages;
     public List<Collateral> collaterals;
@@ -138,6 +143,38 @@ public class Envelope {
 
     public void setReceiptSheet(String receiptSheet) {
         this.receiptSheet = receiptSheet;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    public String getSubmittedDate() {
+        return submittedDate;
+    }
+
+    public void setSubmittedDate(String submittedDate) {
+        this.submittedDate = submittedDate;
+    }
+
+    public String getActionBy() {
+        return actionBy;
+    }
+
+    public void setActionBy(String actionBy) {
+        this.actionBy = actionBy;
+    }
+
+    public String getActionDate() {
+        return actionDate;
+    }
+
+    public void setActionDate(String actionDate) {
+        this.actionDate = actionDate;
     }
 
 }

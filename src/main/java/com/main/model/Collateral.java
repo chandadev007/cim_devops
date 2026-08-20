@@ -1,14 +1,24 @@
 package com.main.model;
 
 public class Collateral {
-    public String collateralId;
-    public String collateralNo;
-    public String collateralType;
-    public String original;
-    public String qty;
-    public String amountValuation;
-    public String issuedDate;
-    public String status;
+    private String collateralId;
+    private String collateralNo;
+    private String collateralType;
+    private String original;
+    private String qty;
+    private String amountValuation;
+    private String issuedDate;
+    private String collStatus;
+    private String status;
+    private String t24CollateralId;
+
+    public String getT24CollateralId() {
+        return t24CollateralId;
+    }
+
+    public void setT24CollateralId(String t24CollateralId) {
+        this.t24CollateralId = t24CollateralId;
+    }
 
     public String getStatus() {
         return status;
@@ -72,6 +82,14 @@ public class Collateral {
 
     public void setIssuedDate(String issuedDate) {
         this.issuedDate = issuedDate;
+    }
+
+    public String getCollStatus() {
+        return collStatus;
+    }
+
+    public void setCollStatus(String collStatus) {
+        this.collStatus = collStatus;
     }
 
 }
