@@ -96,7 +96,7 @@ public class EnvelopeController {
 
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -171,7 +171,7 @@ public class EnvelopeController {
 
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -201,7 +201,7 @@ public class EnvelopeController {
 
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -213,10 +213,11 @@ public class EnvelopeController {
             int size = data.path("pageSize").asInt(10);
             String search = data.path("search").asText();
             String type = data.path("type").asText();
+            String status = data.path("status").asText();
 
-            List<Envelope> envelopes = envelopeService.getEnvelopPageList(page, size, search, roleName, type,
+            List<Envelope> envelopes = envelopeService.getEnvelopPageList(page, size, search, status, roleName, type,
                     branchId, unitCode, userId);
-            int count = envelopeService.countEnvelopPageList(search, roleName, type,
+            int count = envelopeService.countEnvelopPageList(search, status, roleName, type,
                     branchId, unitCode, userId);
 
             Pagination pagination = new Pagination();
@@ -241,7 +242,7 @@ public class EnvelopeController {
                     .body(response);
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -275,7 +276,7 @@ public class EnvelopeController {
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -308,7 +309,7 @@ public class EnvelopeController {
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -378,7 +379,7 @@ public class EnvelopeController {
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -412,7 +413,7 @@ public class EnvelopeController {
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -459,7 +460,7 @@ public class EnvelopeController {
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -493,7 +494,7 @@ public class EnvelopeController {
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -548,7 +549,7 @@ public class EnvelopeController {
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -582,7 +583,7 @@ public class EnvelopeController {
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -629,7 +630,7 @@ public class EnvelopeController {
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -663,7 +664,7 @@ public class EnvelopeController {
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -706,7 +707,7 @@ public class EnvelopeController {
 
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -746,7 +747,7 @@ public class EnvelopeController {
 
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }

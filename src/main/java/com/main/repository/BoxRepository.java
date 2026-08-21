@@ -2,6 +2,7 @@ package com.main.repository;
 
 import java.sql.Types;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -13,6 +14,10 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Repository;
+
+import com.main.model.Box;
+import com.main.model.Envelope;
+import com.main.model.UserHistory;
 
 import jakarta.annotation.PostConstruct;
 import tools.jackson.databind.ObjectMapper;
@@ -30,6 +35,7 @@ public class BoxRepository {
     private final JdbcTemplate jdbcTemplate;
 
     private SimpleJdbcCall boxCreateCall;
+    private SimpleJdbcCall boxUpdateCall;
     private SimpleJdbcCall boxUserLogCall;
 
     public BoxRepository(
@@ -40,6 +46,7 @@ public class BoxRepository {
     @PostConstruct
     private void init() {
         this.boxCreateCall = boxCreateCall("BOX_CREATE");
+        this.boxUpdateCall = boxUpdateCall("BOX_UPDATE");
         this.boxUserLogCall = boxUserLogCall("BOX_USER_LOG");
     }
 
@@ -70,6 +77,19 @@ public class BoxRepository {
                         new SqlParameter("IN_ACTION_TYPE", Types.VARCHAR),
                         new SqlParameter("IN_COMMENT", Types.NVARCHAR),
                         new SqlParameter("IN_DESCRIPTION", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall boxUpdateCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_BOX_ID", Types.VARCHAR),
+                        new SqlParameter("IN_VAULT", Types.VARCHAR),
+                        new SqlParameter("IN_CAPACITY", Types.VARCHAR),
+                        new SqlParameter("IN_NOTED", Types.NVARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
@@ -118,5 +138,151 @@ public class BoxRepository {
             return String.format("{\"p_result\": \"exception: %s\"}",
                     e.getMessage().replace("\"", "\\\""));
         }
+    }
+
+    public String boxUpdate(String boxId, String vault, String capacity, String noted) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_BOX_ID", boxId)
+                .addValue("IN_VAULT", vault)
+                .addValue("IN_CAPACITY", capacity)
+                .addValue("IN_NOTED", noted);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = boxUpdateCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public Box getBoxById(String boxId) {
+        String sql = "SELECT T.BOX_ID, T.BOX_NO, T.BRANCH_ID, T.VAULT, T.NOTED, \r\n" + //
+                "       T.STATUS, T.QR_CODE, \r\n" + //
+                "       T.CAPACITY, \r\n" + //
+                "       (SELECT COUNT(*) FROM CIM_ENVELOPE WHERE BOX_ID = T.BOX_ID) AS STORED_ENVELOPE \r\n" + //
+                "FROM CIM_BOX T \r\n" + //
+                "WHERE T.BOX_ID = ?";
+
+        return jdbcTemplate.queryForObject(sql, (rs, rowNum) -> {
+            Box box = new Box();
+
+            box.setBoxId(rs.getString("BOX_ID"));
+            box.setBoxNo(rs.getString("BOX_NO"));
+            box.setBranchId(rs.getString("BRANCH_ID"));
+            box.setVault(rs.getString("VAULT"));
+            box.setNoted(rs.getString("NOTED"));
+            box.setStatus(rs.getString("STATUS"));
+            box.setQrContent(rs.getString("QR_CODE"));
+            box.setCapacity(rs.getString("CAPACITY"));
+            box.setStored(rs.getString("STORED_ENVELOPE"));
+
+            return box;
+        }, boxId);
+    }
+
+    public List<Box> getListBoxPage(int page, int size, String search, String status, String roleName,
+            String branchId) {
+        int offSet = (page - 1) * size;
+        String sql = "SELECT T.BOX_ID, T.BOX_NO, T.BRANCH_ID, T.VAULT, T.NOTED,\r\n" + //
+                "       T.STATUS, T.QR_CODE,\r\n" + //
+                "       T.CAPACITY,\r\n" + //
+                "       (SELECT COUNT(*) FROM CIM_ENVELOPE WHERE BOX_ID = T.BOX_ID) AS STORED_ENVELOPE \r\n" + //
+                "FROM CIM_BOX T\r\n" + //
+                "WHERE 1 = 1\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR ((UPPER(T.BOX_NO) LIKE '%' || UPPER(?) || '%') \r\n" + //
+                "                             OR (UPPER(T.VAULT) LIKE '%' || UPPER(?) || '%')))        \r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (T.STATUS = ?))\r\n" + //
+                "      AND ((? = 'Admin') OR (? IN ('CSD_Inputter', 'CSD_Authorizer') AND T.BRANCH_ID = ?))\r\n" + //
+                "ORDER BY T.BOX_ID DESC\r\n" + //
+                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Box box = new Box();
+
+            box.setBoxId(rs.getString("BOX_ID"));
+            box.setBoxNo(rs.getString("BOX_NO"));
+            box.setBranchId(rs.getString("BRANCH_ID"));
+            box.setVault(rs.getString("VAULT"));
+            box.setNoted(rs.getString("NOTED"));
+            box.setStatus(rs.getString("STATUS"));
+            box.setQrContent(rs.getString("QR_CODE"));
+            box.setCapacity(rs.getString("CAPACITY"));
+            box.setStored(rs.getString("STORED_ENVELOPE"));
+
+            return box;
+        }, search, search, search, status, status, roleName, roleName, branchId, offSet, size);
+    }
+
+    public int getListBoxPageCount(String search, String status, String roleName,
+            String branchId) {
+        String sql = "SELECT COUNT(*) AS COUNT_VALUE \r\n" + //
+                "FROM CIM_BOX T \r\n" + //
+                "WHERE 1 = 1 \r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR ((UPPER(T.BOX_NO) LIKE '%' || UPPER(?) || '%') \r\n" + //
+                "                             OR (UPPER(T.VAULT) LIKE '%' || UPPER(?) || '%')))  \r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (T.STATUS = ?)) \r\n" + //
+                "      AND ((? = 'Admin') OR (? IN ('CSD_Inputter', 'CSD_Authorizer') AND T.BRANCH_ID = ?))";
+
+        return jdbcTemplate.queryForObject(sql, Integer.class, search, search, search, status, status, roleName,
+                roleName, branchId);
+    }
+
+    public List<Envelope> getEnvelopeByBoxId(int page, int size, String boxId) {
+
+        int offSet = (page - 1) * size;
+        String sql = "SELECT T.ENV_ID, T.ENV_NO, T.RECEIPT_SHEET, \r\n" + //
+                "       T.CUSTOMER_CIF, T.CUSTOMER_NAME, \r\n" + //
+                "       T.STATUS\r\n" + //
+                "FROM CIM_ENVELOPE T\r\n" + //
+                "WHERE T.BOX_ID = ? \r\n" + //
+                "ORDER BY T.ENV_ID DESC \r\n" + //
+                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Envelope envelope = new Envelope();
+
+            envelope.setId(rs.getString("ENV_ID"));
+            envelope.setEnvNo(rs.getString("ENV_NO"));
+            envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
+            envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
+            envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
+            envelope.setStatus(rs.getString("STATUS"));
+
+            return envelope;
+        }, boxId, offSet, size);
+    }
+
+    public int getEnvelopeByBoxIdCount(String boxId) {
+        String sql = "SELECT COUNT(*) AS COUNT_VALUE " + //
+                "FROM CIM_ENVELOPE T " + //
+                "WHERE T.BOX_ID = ? ";
+
+        return jdbcTemplate.queryForObject(sql, Integer.class, boxId);
+    }
+
+    public List<UserHistory> getUserHistoriesByBoxId(String boxId) {
+        String sql = "SELECT T.USER_ID, T.USER_NAME, TO_CHAR(T.DATE_TIME, 'YYYY-MM-DD HH24:MI:SS')\r\n" + //
+                "       AS DATE_TIME,\r\n" + //
+                "       T.DESCRIPTION, T.COMMENTED \r\n" + //
+                "FROM CIM_USER_LOG T \r\n" + //
+                "WHERE T.TABLE_NAME = 'CIM_BOX'\r\n" + //
+                "      AND T.TABLE_ID = ?\r\n" + //
+                "ORDER BY T.DATE_TIME DESC ";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            UserHistory userHistory = new UserHistory();
+
+            userHistory.setUserId(rs.getString("USER_ID"));
+            userHistory.setUserName(rs.getString("USER_NAME"));
+            userHistory.setDateTime(rs.getString("DATE_TIME"));
+            userHistory.setDescription(rs.getString("DESCRIPTION"));
+            userHistory.setCommented(rs.getString("COMMENTED"));
+
+            return userHistory;
+        }, boxId);
     }
 }

@@ -219,11 +219,11 @@ public class EnvelopeService {
         }
     }
 
-    public List<Envelope> getEnvelopPageList(int page, int size, String search, String roleName, String type,
-            String branchId, String unitCode, String userId) {
+    public List<Envelope> getEnvelopPageList(int page, int size, String search, String status, String roleName,
+            String type, String branchId, String unitCode, String userId) {
         logger.info("Initiating get envelop page list for search: {}", search);
         try {
-            return envelopeRepository.getEnvelopPageList(page, size, search, roleName, type,
+            return envelopeRepository.getEnvelopPageList(page, size, search, status, roleName, type,
                     branchId, unitCode, userId);
         } catch (Exception e) {
             logger.error("Error getting envelop page list for search {}: {}", search, e.getMessage());
@@ -231,11 +231,11 @@ public class EnvelopeService {
         }
     }
 
-    public int countEnvelopPageList(String search, String roleName, String type, String branchId,
+    public int countEnvelopPageList(String search, String status, String roleName, String type, String branchId,
             String unitCode, String userId) {
         logger.info("Initiating count envelop page list for search: {}", search);
         try {
-            return envelopeRepository.countEnvelopPageList(search, roleName, type, branchId, unitCode, userId);
+            return envelopeRepository.countEnvelopPageList(search, status, roleName, type, branchId, unitCode, userId);
         } catch (Exception e) {
             logger.error("Error counting envelop page list for search {}: {}", search, e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());

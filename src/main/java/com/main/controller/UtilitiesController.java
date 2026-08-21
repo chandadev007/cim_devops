@@ -50,7 +50,7 @@ public class UtilitiesController {
 
             String errorCode = dataNode.path("errorCode").asText("");
             if (!"0".equalsIgnoreCase(errorCode)) {
-                return ResponseEntity.status(HttpStatus.OK)
+                return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                         .body(utilities.buildErrorJson(
                                 dataNode.path("errorDetail").asText("User information retrieval failed")));
             }
@@ -77,7 +77,7 @@ public class UtilitiesController {
                     .body(response);
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -97,7 +97,7 @@ public class UtilitiesController {
                     .body(response);
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }
@@ -139,11 +139,11 @@ public class UtilitiesController {
                 return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
                         .body(response);
             }
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }

@@ -128,7 +128,7 @@ public class BaseApiController {
             String msgId = header.path("msgId").asText(null);
 
             if (userId == null || msgId == null) {
-                return ResponseEntity.status(HttpStatus.OK)
+                return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                         .body(utilities.buildErrorJson("Missing employeeId or msgId"));
             }
 
@@ -196,8 +196,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_101(data, branchId, unitCode, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
-                                .contentType(MediaType.APPLICATION_JSON)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -214,7 +213,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_102(data, branchId, unitCode, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -246,7 +245,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_105(data, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -263,7 +262,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_106(data, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -280,7 +279,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_107(data, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -297,7 +296,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_108(data, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -314,7 +313,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_109(data, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -331,7 +330,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_110(data, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -348,7 +347,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_111(data, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -365,7 +364,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_112(data, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -382,7 +381,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_113(data, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -399,7 +398,7 @@ public class BaseApiController {
                     if (count > 0) {
                         yield envelopeController.cim_114(data, userId, userName);
                     } else {
-                        yield ResponseEntity.status(HttpStatus.OK)
+                        yield ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                                 .body(utilities.buildErrorJson("You don't have permission to perform this action"));
                     }
                 }
@@ -429,12 +428,32 @@ public class BaseApiController {
                     yield boxController.cim_201(data, branchId, unitCode, userId, userName);
                 }
 
-                default -> ResponseEntity.status(HttpStatus.OK)
+                // cim_202: get list of box
+                case "cim_202" -> {
+                    yield boxController.cim_202(data, branchId, unitCode, userId, userName);
+                }
+
+                // cim_203: get detail of box
+                case "cim_203" -> {
+                    yield boxController.cim_203(data, branchId, unitCode, userId, userName);
+                }
+
+                // cim_204: Box page
+                case "cim_204" -> {
+                    if (userRoles.size() > 0) {
+                        String roleName = userRoles.get(0).getRoleCode();
+                        yield boxController.cim_204(data, branchId, roleName);
+                    } else {
+                        yield boxController.cim_204(data, branchId, "");
+                    }
+                }
+
+                default -> ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                         .body(utilities.buildErrorJson("The process are not matching"));
             };
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK)
+            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(utilities.buildErrorJson("Error Internal Server"));
         }
     }

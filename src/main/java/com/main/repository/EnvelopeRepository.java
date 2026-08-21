@@ -621,19 +621,20 @@ public class EnvelopeRepository {
         }, search, search);
     }
 
-    public List<Envelope> getEnvelopPageList(int page, int size, String search, String roleName, String type,
+    public List<Envelope> getEnvelopPageList(int page, int size, String search, String status, String roleName,
+            String type,
             String branchId, String unitCode, String userId) {
 
         int offSet = (page - 1) * size;
         String sql = "WITH ENVELOPE_LIST AS\r\n" + //
-                "    (SELECT 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET, \r\n"
+                "    (SELECT 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
                 + //
                 "            MAX(T.CUSTOMER_CIF) AS CUSTOMER_CIF, MAX(T.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
                 "            MAX(T.BOX_ID) AS BOX_ID,\r\n" + //
-                "            MAX(T.STATUS) AS STATUS, \r\n" + //
+                "            MAX(T.STATUS) AS STATUS,\r\n" + //
                 "            MAX(V.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_ENVELOPE T LEFT JOIN CIM_USER_LOG V ON T.ENV_ID = V.TABLE_ID\r\n" + //
-                "     WHERE V.TABLE_NAME = 'CIM_ENVELOPE' \r\n" + //
+                "     WHERE V.TABLE_NAME = 'CIM_ENVELOPE'\r\n" + //
                 "           AND T.STATUS IN (10)\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND T.UNIT_ACRONYM = ? AND (V.USER_ID = ? AND V.STATUS = 1))\r\n"
                 + //
@@ -642,19 +643,23 @@ public class EnvelopeRepository {
                 "                OR (? = 'CMD_Authorizer')\r\n" + //
                 "                OR (? = 'CSD_Inputter' AND T.BRANCH_ID = ? AND (V.USER_ID = ? AND V.STATUS IN (8, 9)))\r\n"
                 + //
-                "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ?))              \r\n" + //
+                "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ?))\r\n" + //
+                "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND T.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
+                "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10)))\r\n" + //
                 "     GROUP BY T.ENV_ID)\r\n" + //
-                "SELECT Z.* FROM(              \r\n" + //
+                "SELECT Z.* FROM(\r\n" + //
                 "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%'))         \r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')) \r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%'))                 \r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%'))  \r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?))                                      \r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))\r\n" + //
+                "      \r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?))\r\n" + //
                 "ORDER BY Z.DATE_TIME DESC\r\n" + //
-                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY ";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
             Envelope envelope = new Envelope();
@@ -670,11 +675,11 @@ public class EnvelopeRepository {
 
             return envelope;
         }, roleName, roleName, unitCode, userId, roleName, unitCode, roleName, userId, roleName, roleName,
-                branchId, userId, roleName, branchId, search, search, search, search, search, search, search, search,
-                type, type, offSet, size);
+                branchId, userId, roleName, branchId, status, status, status, status, search, search, search, search,
+                search, type, type, offSet, size);
     }
 
-    public int countEnvelopPageList(String search, String roleName, String type, String branchId,
+    public int countEnvelopPageList(String search, String status, String roleName, String type, String branchId,
             String unitCode, String userId) {
         String sql = "WITH ENVELOPE_LIST AS\r\n" + //
                 "    (SELECT 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET, \r\n"
@@ -694,29 +699,32 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Inputter' AND T.BRANCH_ID = ? AND (V.USER_ID = ? AND V.STATUS IN (8, 9)))\r\n"
                 + //
                 "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ?))              \r\n" + //
+                "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND T.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
+                "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10)))\r\n" + //
                 "     GROUP BY T.ENV_ID)\r\n" + //
                 "SELECT COUNT(*) AS COUNT_VALUE FROM(              \r\n" + //
                 "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%'))         \r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')) \r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%'))                 \r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%'))  \r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?))                                      \r\n" + //
                 "ORDER BY Z.DATE_TIME DESC";
 
         return jdbcTemplate.queryForObject(sql, Integer.class, roleName, roleName, unitCode, userId, roleName, unitCode,
-                roleName, userId, roleName, roleName,
-                branchId, userId, roleName, branchId,
-                search, search, search, search, search, search, search, search, type, type);
+                roleName, userId, roleName, roleName, branchId, userId, roleName, branchId, status, status, status,
+                status, search, search, search, search, search, type, type);
     }
 
     public List<Envelope> getEnvelopeListMyRequests(int page, int size, String search, String roleName, String type,
             String status, String branchId, String unitCode, String userId) {
 
         int offSet = (page - 1) * size;
-        String sql = "WITH ENVELOPE_LIST AS\r\n" + //
+        String sql = "\r\n" + //
+                "WITH ENVELOPE_LIST AS\r\n" + //
                 "    (SELECT 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
                 + //
                 "            MAX(T.CUSTOMER_CIF) AS CUSTOMER_CIF, MAX(T.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
@@ -745,10 +753,10 @@ public class EnvelopeRepository {
                 "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%'))\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?))\r\n" + //
                 "ORDER BY Z.DATE_TIME DESC\r\n" + //
                 "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
@@ -772,7 +780,7 @@ public class EnvelopeRepository {
             return envelope;
         }, roleName, roleName, unitCode, userId, roleName, unitCode, roleName, userId, roleName, roleName,
                 branchId, userId, roleName, branchId, status, status, status, status, search, search, search,
-                search, search, search, search, search, type, type, offSet, size);
+                search, search, type, type, offSet, size);
     }
 
     public int countEnvelopeListMyRequests(String search, String roleName, String type,
@@ -805,16 +813,16 @@ public class EnvelopeRepository {
                 "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%'))\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?)) ";
 
         return jdbcTemplate.queryForObject(sql, Integer.class,
                 roleName, roleName, unitCode, userId, roleName, unitCode, roleName, userId, roleName, roleName,
                 branchId, userId, roleName, branchId, status, status, status, status, search, search, search,
-                search, search, search, search, search, type, type);
+                search, search, type, type);
     }
 
     public List<Envelope> getApprovalEnvelope(int page, int size, String search, String type, String roleName,
@@ -830,7 +838,7 @@ public class EnvelopeRepository {
                 "            MAX(T.BOX_ID) AS BOX_ID,\r\n" + //
                 "            MAX(T.STATUS) AS STATUS,\r\n" + //
                 "            TO_CHAR(MIN(V.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
-                "            MAX(V.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY V.DATE_TIME) AS USER_NAME, \r\n" + //
+                "            MAX(V.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY V.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(V.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_ENVELOPE T LEFT JOIN CIM_USER_LOG V ON T.ENV_ID = V.TABLE_ID\r\n" + //
                 "     WHERE V.TABLE_NAME = 'CIM_ENVELOPE'\r\n" + //
@@ -845,10 +853,10 @@ public class EnvelopeRepository {
                 "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%'))\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?))\r\n" + //
                 "ORDER BY Z.DATE_TIME DESC\r\n" + //
                 "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
@@ -869,7 +877,7 @@ public class EnvelopeRepository {
 
             return envelope;
         }, roleName, roleName, unitCode, roleName, roleName, roleName, branchId,
-                roleName, branchId, search, search, search, search, search, search, search, search,
+                roleName, branchId, search, search, search, search, search,
                 type, type, offSet, size);
     }
 
@@ -899,14 +907,14 @@ public class EnvelopeRepository {
                 "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%'))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%'))\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?)) ";
 
         return jdbcTemplate.queryForObject(sql, Integer.class,
                 roleName, roleName, unitCode, roleName, roleName, roleName, branchId,
-                roleName, branchId, search, search, search, search, search, search, search, search, type, type);
+                roleName, branchId, search, search, search, search, search, type, type);
     }
 }
