@@ -48,6 +48,7 @@ public class EnvelopeRepository {
     private SimpleJdbcCall updateCollateralNoCall;
     private SimpleJdbcCall collateralValidationCall;
     private SimpleJdbcCall collateralExistCall;
+    private SimpleJdbcCall envelopeCheckBoxCall;
 
     public EnvelopeRepository(
             @Qualifier("applicationJdbcTemplate") JdbcTemplate jdbcTemplate) {
@@ -68,6 +69,7 @@ public class EnvelopeRepository {
         this.updateCollateralNoCall = updateCollateralNoCall("UPDATE_COLLATERAL_NO");
         this.collateralValidationCall = collateralValidationCall("COLLATERAL_VALIDATION");
         this.collateralExistCall = collateralExistCall("COLLATERAL_EXIST");
+        this.envelopeCheckBoxCall = envelopeCheckBoxCall("ENVELOPE_CHECK_BOX");
     }
 
     private SimpleJdbcCall createCall(String procedureName) {
@@ -245,6 +247,17 @@ public class EnvelopeRepository {
                         new SqlParameter("IN_ENV_ID", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR),
                         new SqlOutParameter("P_OUTPUT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall envelopeCheckBoxCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_ENV_ID", Types.VARCHAR),
+                        new SqlParameter("IN_BOX_ID", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
     public JdbcTemplate getJdbcTemplate() {
@@ -503,6 +516,23 @@ public class EnvelopeRepository {
         } catch (Exception e) {
             e.printStackTrace();
             return String.format("{\"p_result\": \"exception: %s\", \"p_output\": null}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String envelopeCheckBox(String envId, String boxId) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_ENV_ID", envId)
+                .addValue("IN_BOX_ID", boxId);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = envelopeCheckBoxCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
                     e.getMessage().replace("\"", "\\\""));
         }
     }
@@ -916,5 +946,38 @@ public class EnvelopeRepository {
         return jdbcTemplate.queryForObject(sql, Integer.class,
                 roleName, roleName, unitCode, roleName, roleName, roleName, branchId,
                 roleName, branchId, search, search, search, search, search, type, type);
+    }
+
+    public List<Envelope> getEnvelopeByBoxId(int page, int size, String boxId) {
+
+        int offSet = (page - 1) * size;
+        String sql = "SELECT T.ENV_ID, T.ENV_NO, T.RECEIPT_SHEET, \r\n" + //
+                "       T.CUSTOMER_CIF, T.CUSTOMER_NAME, \r\n" + //
+                "       T.STATUS\r\n" + //
+                "FROM CIM_ENVELOPE T\r\n" + //
+                "WHERE T.BOX_ID = ? \r\n" + //
+                "ORDER BY T.ENV_ID DESC \r\n" + //
+                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Envelope envelope = new Envelope();
+
+            envelope.setId(rs.getString("ENV_ID"));
+            envelope.setEnvNo(rs.getString("ENV_NO"));
+            envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
+            envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
+            envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
+            envelope.setStatus(rs.getString("STATUS"));
+
+            return envelope;
+        }, boxId, offSet, size);
+    }
+
+    public int getEnvelopeByBoxIdCount(String boxId) {
+        String sql = "SELECT COUNT(*) AS COUNT_VALUE " + //
+                "FROM CIM_ENVELOPE T " + //
+                "WHERE T.BOX_ID = ? ";
+
+        return jdbcTemplate.queryForObject(sql, Integer.class, boxId);
     }
 }

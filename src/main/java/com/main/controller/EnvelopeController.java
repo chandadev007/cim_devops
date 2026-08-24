@@ -3,6 +3,8 @@ package com.main.controller;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +20,21 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 public class EnvelopeController {
+
+    private static final Logger log = LoggerFactory.getLogger(EnvelopeController.class);
+
+    // Workflow stage codes
+    private static final String STAGE_ICD = "1.1";
+    private static final String STAGE_CMD_INPUTTER = "2.1";
+    private static final String STAGE_CMD_AUTHORIZER = "3.1";
+    private static final String STAGE_CSD_INPUTTER = "4.1";
+    private static final String STAGE_CSD_AUTHORIZER = "5.1";
+
+    // Audit log actions
+    private static final String ACTION_CREATE = "CREATE";
+    private static final String ACTION_EDIT = "EDIT/UPDATE";
+    private static final String ACTION_APPROVE = "CHECK/APPROVE";
+    private static final String ACTION_REJECT = "REJECT";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Utilities utilities;
@@ -40,37 +57,33 @@ public class EnvelopeController {
 
             // init envelope to db
             String procedureCreate = envelopeService.evelopeCreate(branchId, unitCode, customerCif, customerName,
-                    receiveDate,
-                    registerDate, address);
+                    receiveDate, registerDate, address);
 
             JsonNode procedureCreateNode = objectMapper.readTree(procedureCreate);
             String outEnvId = procedureCreateNode.path("out_env_id").asText();
             String pResult = procedureCreateNode.path("p_result").asText();
 
-            if ((pResult == null || !"success".equalsIgnoreCase(pResult)) || (outEnvId == null || outEnvId.isEmpty())) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "The process failed to execute: " + pResult));
+            if (!isSuccess(pResult) || isBlank(outEnvId)) {
+                return failure("The process failed to execute: " + pResult);
             }
+
             // create user log
-            envelopeService.envelopUserLog(outEnvId, userId, userName, "CREATE", "");
+            envelopeService.envelopUserLog(outEnvId, userId, userName, ACTION_CREATE, "");
 
             // init mortgate to db
             JsonNode mortgageListNode = data.path("mortgages");
             if (mortgageListNode != null) {
-                for (JsonNode mortgate : mortgageListNode) {
-                    String mortgageType = mortgate.path("mortgageType").asText();
-                    String mortgageRef = mortgate.path("mortgageRef").asText();
-                    String qty = mortgate.path("qty").asText();
-                    String original = mortgate.path("original").asText();
-                    String trueCopy = mortgate.path("trueCopy").asText();
-                    String copySign = mortgate.path("copySign").asText();
-                    String copy = mortgate.path("copy").asText();
+                for (JsonNode mortgage : mortgageListNode) {
+                    String mortgageType = mortgage.path("mortgageType").asText();
+                    String mortgageRef = mortgage.path("mortgageRef").asText();
+                    String qty = mortgage.path("qty").asText();
+                    String original = mortgage.path("original").asText();
+                    String trueCopy = mortgage.path("trueCopy").asText();
+                    String copySign = mortgage.path("copySign").asText();
+                    String copy = mortgage.path("copy").asText();
 
-                    envelopeService.mortgageCreate(outEnvId, mortgageType, mortgageRef, qty, original,
-                            trueCopy, copySign,
-                            copy);
+                    envelopeService.mortgageCreate(outEnvId, mortgageType, mortgageRef, qty, original, trueCopy,
+                            copySign, copy);
                 }
             }
 
@@ -90,14 +103,10 @@ public class EnvelopeController {
                             qty, amountValuation, issuedDate, collStatus);
                 }
             }
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
-
+            return success();
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_101 (ENVELOPE_CREATE)", e);
+            return internalError();
         }
     }
 
@@ -119,31 +128,28 @@ public class EnvelopeController {
             JsonNode procedureEditNode = objectMapper.readTree(procedureEdit);
             String pResult = procedureEditNode.path("p_result").asText();
 
-            if (pResult == null || !"success".equalsIgnoreCase(pResult)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "The process failed to execute: " + pResult));
+            if (!isSuccess(pResult)) {
+                return failure("The process failed to execute: " + pResult);
             }
             // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, "EDIT/UPDATE", "");
+            envelopeService.envelopUserLog(envId, userId, userName, ACTION_EDIT, "");
 
             // update mortgage to db
             JsonNode mortgageListNode = data.path("mortgages");
             if (mortgageListNode != null) {
-                for (JsonNode mortgate : mortgageListNode) {
-                    String mortgageId = mortgate.path("mortgageId").asText();
-                    String mortgageType = mortgate.path("mortgageType").asText();
-                    String mortgageRef = mortgate.path("mortgageRef").asText();
-                    String qty = mortgate.path("qty").asText();
-                    String original = mortgate.path("original").asText();
-                    String trueCopy = mortgate.path("trueCopy").asText();
-                    String copySign = mortgate.path("copySign").asText();
-                    String copy = mortgate.path("copy").asText();
-                    String status = mortgate.path("status").asText();
+                for (JsonNode mortgage : mortgageListNode) {
+                    String mortgageId = mortgage.path("mortgageId").asText();
+                    String mortgageType = mortgage.path("mortgageType").asText();
+                    String mortgageRef = mortgage.path("mortgageRef").asText();
+                    String qty = mortgage.path("qty").asText();
+                    String original = mortgage.path("original").asText();
+                    String trueCopy = mortgage.path("trueCopy").asText();
+                    String copySign = mortgage.path("copySign").asText();
+                    String copy = mortgage.path("copy").asText();
+                    String status = mortgage.path("status").asText();
 
-                    envelopeService.mortgageEdit(envId, mortgageId, mortgageType, mortgageRef, qty, original,
-                            trueCopy, copySign, copy, status);
+                    envelopeService.mortgageEdit(envId, mortgageId, mortgageType, mortgageRef, qty, original, trueCopy,
+                            copySign, copy, status);
                 }
             }
 
@@ -165,14 +171,10 @@ public class EnvelopeController {
                             qty, amountValuation, issuedDate, collStatus, status);
                 }
             }
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
-
+            return success();
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_102 (ENVELOPE_EDIT)", e);
+            return internalError();
         }
     }
 
@@ -180,12 +182,10 @@ public class EnvelopeController {
     public ResponseEntity<?> cim_103(JsonNode data) {
         try {
             String envId = data.path("id").asText();
-            if (envId == null || envId.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Envelope ID is required"));
+            if (isBlank(envId)) {
+                return failure("Envelope ID is required");
             }
+
             // Get envelope detail
             Envelope envelope = envelopeService.getEnvelopeById(envId);
             envelope.setMortgages(envelopeService.getMortgagesByEnvId(envId));
@@ -196,13 +196,11 @@ public class EnvelopeController {
             response.setError("0");
             response.setErrorDetail("Process executed successfully");
             response.setData(envelope);
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(response);
 
+            return ok(response);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_103 (ENVELOPE_DETAIL)", e);
+            return internalError();
         }
     }
 
@@ -220,30 +218,13 @@ public class EnvelopeController {
             int count = envelopeService.countEnvelopPageList(search, status, roleName, type,
                     branchId, unitCode, userId);
 
-            Pagination pagination = new Pagination();
-            int totalPages = count / size;
-            if (count % size > 0) {
-                totalPages++;
-            }
-            pagination.setTotalPages(totalPages);
-            pagination.setPageIndex(page);
-            pagination.setPageSize(size);
-            pagination.setFirstPage(1);
-            pagination.setLastPage(totalPages);
-            pagination.setTotalElements(count);
+            TemplateResponseWithPagination<List<Envelope>> response = buildPagedResponse(envelopes, count, page, size,
+                    "Process executed successfully");
 
-            TemplateResponseWithPagination<List<Envelope>> response = new TemplateResponseWithPagination<>();
-            response.setError("0");
-            response.setErrorDetail("Process executed successfully");
-            response.setData(envelopes);
-            response.setPageable(pagination);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(response);
+            return ok(response);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_104 (ENVELOPE_LIST)", e);
+            return internalError();
         }
     }
 
@@ -253,31 +234,14 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
-            if (envId == null || envId.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Envelope ID is required"));
+            if (isBlank(envId)) {
+                return failure("Envelope ID is required");
             }
-            String procedureResult = envelopeService.envelopeApprove(envId, "1.1", "", "");
 
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("result").asText();
-            if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "The process failed to execute: " + pResult));
-            }
-            // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, "CHECK/APPROVE", comment);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+            return approveAndLog(envId, STAGE_ICD, "", "", userId, userName, comment);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_105 (approve ICD_Authorizer)", e);
+            return internalError();
         }
     }
 
@@ -287,30 +251,14 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
-            if (envId == null || envId.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Envelope ID is required"));
+            if (isBlank(envId)) {
+                return failure("Envelope ID is required");
             }
-            String procedureResult = envelopeService.envelopeReject(envId, "1.1");
 
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("result").asText();
-            if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail", "The process failed to execute: " + pResult));
-            }
-            // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, "REJECT", comment);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+            return rejectAndLog(envId, STAGE_ICD, userId, userName, comment);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_106 (reject ICD_Authorizer)", e);
+            return internalError();
         }
     }
 
@@ -320,67 +268,45 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
-            // validate collateral No
+            if (isBlank(envId)) {
+                return failure("Envelope ID is required");
+            }
+
+            // validate each collateral's T24 collateral number
             JsonNode collateralListNode = data.path("collaterals");
-            if (collateralListNode != null) {
-                for (JsonNode collateral : collateralListNode) {
-                    String collateralId = collateral.path("collateralId").asText();
-                    String collateralNo = collateral.path("t24CollateralId").asText();
+            for (JsonNode collateral : collateralListNode) {
+                String collateralId = collateral.path("collateralId").asText();
+                String collateralNo = collateral.path("t24CollateralId").asText();
 
-                    if (collateralId == null || collateralId.isEmpty() || collateralNo == null
-                            || collateralNo.isEmpty()) {
-                        return ResponseEntity.ok()
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .body(Map.of("error", "1", "errorDetail",
-                                        "CollateralId is required"));
-                    }
+                if (isBlank(collateralId) || isBlank(collateralNo)) {
+                    return failure("CollateralId is required");
+                }
 
-                    String procedureResult = envelopeService.collateralValidation(collateralNo);
-                    JsonNode procedureNode = objectMapper.readTree(procedureResult);
-                    String pResult = procedureNode.path("p_result").asText();
-                    if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
-                        return ResponseEntity.ok()
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .body(Map.of("error", "1", "errorDetail", pResult));
-                    }
+                String procedureResult = envelopeService.collateralValidation(collateralNo);
+                JsonNode procedureNode = objectMapper.readTree(procedureResult);
+                String pResult = procedureNode.path("p_result").asText();
+                if (!isSuccess(pResult)) {
+                    return failure(pResult);
                 }
             }
 
-            if (envId == null || envId.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Envelope ID is required"));
-            }
-            String procedureResult = envelopeService.envelopeApprove(envId, "2.1", "", "");
-
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("result").asText();
-            if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "The process failed to execute: " + pResult));
-            }
-            // update collateral no
-            if (collateralListNode != null) {
-                for (JsonNode collateral : collateralListNode) {
-                    String collateralId = collateral.path("collateralId").asText();
-                    String collateralNo = collateral.path("t24CollateralId").asText();
-
-                    envelopeService.updateCollateralNo(envId, collateralId, collateralNo);
-                }
+            ResponseEntity<?> approveResult = approveAndLog(envId, STAGE_CMD_INPUTTER, "", "", userId, userName,
+                    comment);
+            if (isFailure(approveResult)) {
+                return approveResult;
             }
 
-            // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, "CHECK/APPROVE", comment);
+            // update T24 collateral no after successful approval
+            for (JsonNode collateral : collateralListNode) {
+                String collateralId = collateral.path("collateralId").asText();
+                String collateralNo = collateral.path("t24CollateralId").asText();
+                envelopeService.updateCollateralNo(envId, collateralId, collateralNo);
+            }
 
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+            return approveResult;
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_107 (approve CMD_Inputter)", e);
+            return internalError();
         }
     }
 
@@ -390,31 +316,14 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
-            if (envId == null || envId.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Envelope ID is required"));
+            if (isBlank(envId)) {
+                return failure("Envelope ID is required");
             }
-            String procedureResult = envelopeService.envelopeReject(envId, "2.1");
 
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("result").asText();
-            if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "The process failed to execute: " + pResult));
-            }
-            // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, "REJECT", comment);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+            return rejectAndLog(envId, STAGE_CMD_INPUTTER, userId, userName, comment);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_108 (reject CMD_Inputter)", e);
+            return internalError();
         }
     }
 
@@ -424,44 +333,19 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
-            // collateral list and validate
-            String collateralProcedure = envelopeService.collateralExist(envId);
-            JsonNode collateralNode = objectMapper.readTree(collateralProcedure);
-            String cResult = collateralNode.path("result").asText();
-            if (cResult == null && !"success".equalsIgnoreCase(cResult)) {
-                String pOutput = collateralNode.path("p_output").asText();
-                if (pOutput != null && pOutput.length() > 0) {
-                    return ResponseEntity.ok()
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .body(Map.of("error", "1", "errorDetail", pOutput));
-                }
+            if (isBlank(envId)) {
+                return failure("Envelope ID is required");
             }
 
-            if (envId == null || envId.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Envelope ID is required"));
+            ResponseEntity<?> collateralCheck = checkCollateralExists(envId);
+            if (collateralCheck != null) {
+                return collateralCheck;
             }
-            String procedureResult = envelopeService.envelopeApprove(envId, "3.1", "", "");
 
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("result").asText();
-            if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "The process failed to execute: " + pResult));
-            }
-            // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, "CHECK/APPROVE", comment);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+            return approveAndLog(envId, STAGE_CMD_AUTHORIZER, "", "", userId, userName, comment);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_109 (approve CMD_Authorizer)", e);
+            return internalError();
         }
     }
 
@@ -471,31 +355,14 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
-            if (envId == null || envId.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Envelope ID is required"));
+            if (isBlank(envId)) {
+                return failure("Envelope ID is required");
             }
-            String procedureResult = envelopeService.envelopeReject(envId, "3.1");
 
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("result").asText();
-            if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "The process failed to execute: " + pResult));
-            }
-            // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, "REJECT", comment);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+            return rejectAndLog(envId, STAGE_CMD_AUTHORIZER, userId, userName, comment);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_110 (reject CMD_Authorizer)", e);
+            return internalError();
         }
     }
 
@@ -507,50 +374,30 @@ public class EnvelopeController {
             String boxId = data.path("boxId").asText();
             String receiptSheet = data.path("receiptSheet").asText();
 
-            // collateral list and validate
-            String collateralProcedure = envelopeService.collateralExist(envId);
-            JsonNode collateralNode = objectMapper.readTree(collateralProcedure);
-            String cResult = collateralNode.path("result").asText();
-            if (cResult == null && !"success".equalsIgnoreCase(cResult)) {
-                String pOutput = collateralNode.path("p_output").asText();
-                if (pOutput != null && pOutput.length() > 0) {
-                    return ResponseEntity.ok()
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .body(Map.of("error", "1", "errorDetail", pOutput));
-                }
+            if (isBlank(envId)) {
+                return failure("Envelope ID is required");
+            }
+            if (isBlank(boxId) || isBlank(receiptSheet)) {
+                return failure("Box ID and Receipt Sheet is required");
             }
 
-            if (envId == null || envId.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Envelope ID is required"));
+            // Check available space in box
+            String boxCheck = envelopeService.envelopeCheckBox("", boxId);
+            JsonNode boxCheckNode = objectMapper.readTree(boxCheck);
+            String bResult = boxCheckNode.path("p_result").asText();
+            if (!isSuccess(bResult)) {
+                return failure(bResult);
             }
-            if (boxId == null || boxId.isEmpty() || receiptSheet == null || receiptSheet.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Box ID and Receipt Sheet is required"));
-            }
-            String procedureResult = envelopeService.envelopeApprove(envId, "4.1", boxId, receiptSheet);
 
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("result").asText();
-            if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "The process failed to execute: " + pResult));
+            ResponseEntity<?> collateralCheck = checkCollateralExists(envId);
+            if (collateralCheck != null) {
+                return collateralCheck;
             }
-            // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, "CHECK/APPROVE", comment);
 
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+            return approveAndLog(envId, STAGE_CSD_INPUTTER, boxId, receiptSheet, userId, userName, comment);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_111 (approve CSD_Inputter)", e);
+            return internalError();
         }
     }
 
@@ -560,31 +407,14 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
-            if (envId == null || envId.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Envelope ID is required"));
+            if (isBlank(envId)) {
+                return failure("Envelope ID is required");
             }
-            String procedureResult = envelopeService.envelopeReject(envId, "4.1");
 
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("result").asText();
-            if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "The process failed to execute: " + pResult));
-            }
-            // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, "REJECT", comment);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+            return rejectAndLog(envId, STAGE_CSD_INPUTTER, userId, userName, comment);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_112 (reject CSD_Inputter)", e);
+            return internalError();
         }
     }
 
@@ -594,44 +424,27 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
-            // collateral list and validate
-            String collateralProcedure = envelopeService.collateralExist(envId);
-            JsonNode collateralNode = objectMapper.readTree(collateralProcedure);
-            String cResult = collateralNode.path("result").asText();
-            if (cResult == null && !"success".equalsIgnoreCase(cResult)) {
-                String pOutput = collateralNode.path("p_output").asText();
-                if (pOutput != null && pOutput.length() > 0) {
-                    return ResponseEntity.ok()
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .body(Map.of("error", "1", "errorDetail", pOutput));
-                }
+            if (isBlank(envId)) {
+                return failure("Envelope ID is required");
             }
 
-            if (envId == null || envId.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Envelope ID is required"));
+            ResponseEntity<?> collateralCheck = checkCollateralExists(envId);
+            if (collateralCheck != null) {
+                return collateralCheck;
             }
-            String procedureResult = envelopeService.envelopeApprove(envId, "5.1", "", "");
 
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("result").asText();
-            if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "The process failed to execute: " + pResult));
+            // Check available space in box
+            String boxCheck = envelopeService.envelopeCheckBox(envId, "");
+            JsonNode boxCheckNode = objectMapper.readTree(boxCheck);
+            String bResult = boxCheckNode.path("p_result").asText();
+            if (!isSuccess(bResult)) {
+                return failure(bResult);
             }
-            // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, "CHECK/APPROVE", comment);
 
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+            return approveAndLog(envId, STAGE_CSD_AUTHORIZER, "", "", userId, userName, comment);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_113 (approve CSD_Authorizer)", e);
+            return internalError();
         }
     }
 
@@ -641,31 +454,14 @@ public class EnvelopeController {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
 
-            if (envId == null || envId.isEmpty()) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "Envelope ID is required"));
+            if (isBlank(envId)) {
+                return failure("Envelope ID is required");
             }
-            String procedureResult = envelopeService.envelopeReject(envId, "5.1");
 
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("result").asText();
-            if (pResult == null && !"success".equalsIgnoreCase(pResult)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("error", "1", "errorDetail",
-                                "The process failed to execute: " + pResult));
-            }
-            // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, "REJECT", comment);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+            return rejectAndLog(envId, STAGE_CSD_AUTHORIZER, userId, userName, comment);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_114 (reject CSD_Authorizer)", e);
+            return internalError();
         }
     }
 
@@ -681,34 +477,14 @@ public class EnvelopeController {
             List<Envelope> envelopes = envelopeService.getEnvelopeListMyRequests(page, size, search, roleName, type,
                     status, branchId, unitCode, userId);
             int count = envelopeService.countEnvelopeListMyRequests(search, roleName, type,
-                    status, branchId,
-                    unitCode, userId);
+                    status, branchId, unitCode, userId);
 
-            Pagination pagination = new Pagination();
-            int totalPages = count / size;
-            if (count % size > 0) {
-                totalPages++;
-            }
-            pagination.setTotalPages(totalPages);
-            pagination.setPageIndex(page);
-            pagination.setPageSize(size);
-            pagination.setFirstPage(1);
-            pagination.setLastPage(totalPages);
-            pagination.setTotalElements(count);
-
-            TemplateResponseWithPagination<List<Envelope>> response = new TemplateResponseWithPagination<>();
-            response.setError("0");
-            response.setErrorDetail("Success");
-            response.setData(envelopes);
-            response.setPageable(pagination);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(response);
-
+            TemplateResponseWithPagination<List<Envelope>> response = buildPagedResponse(envelopes, count, page, size,
+                    "Success");
+            return ok(response);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_115 (my requests list)", e);
+            return internalError();
         }
     }
 
@@ -724,32 +500,110 @@ public class EnvelopeController {
                     unitCode, userId);
             int count = envelopeService.countApprovalEnvelope(search, type, roleName, branchId, unitCode, userId);
 
-            Pagination pagination = new Pagination();
-            int totalPages = count / size;
-            if (count % size > 0) {
-                totalPages++;
-            }
-            pagination.setTotalPages(totalPages);
-            pagination.setPageIndex(page);
-            pagination.setPageSize(size);
-            pagination.setFirstPage(1);
-            pagination.setLastPage(totalPages);
-            pagination.setTotalElements(count);
-
-            TemplateResponseWithPagination<List<Envelope>> response = new TemplateResponseWithPagination<>();
-            response.setError("0");
-            response.setErrorDetail("Success");
-            response.setData(envelopes);
-            response.setPageable(pagination);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(response);
-
+            TemplateResponseWithPagination<List<Envelope>> response = buildPagedResponse(envelopes, count, page, size,
+                    "Success");
+            return ok(response);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_116 (approval list)", e);
+            return internalError();
         }
+    }
+
+    private ResponseEntity<?> approveAndLog(String envId, String stage, String boxId, String receiptSheet,
+            String userId, String userName, String comment) throws Exception {
+        String procedureResult = envelopeService.envelopeApprove(envId, stage, boxId, receiptSheet);
+        JsonNode procedureNode = objectMapper.readTree(procedureResult);
+        String pResult = procedureNode.path("result").asText();
+
+        if (!isSuccess(pResult)) {
+            return failure("The process failed to execute: " + pResult);
+        }
+
+        envelopeService.envelopUserLog(envId, userId, userName, ACTION_APPROVE, comment);
+        return success();
+    }
+
+    private ResponseEntity<?> rejectAndLog(String envId, String stage, String userId, String userName, String comment)
+            throws Exception {
+        String procedureResult = envelopeService.envelopeReject(envId, stage);
+        JsonNode procedureNode = objectMapper.readTree(procedureResult);
+        String pResult = procedureNode.path("result").asText();
+
+        if (!isSuccess(pResult)) {
+            return failure("The process failed to execute: " + pResult);
+        }
+
+        envelopeService.envelopUserLog(envId, userId, userName, ACTION_REJECT, comment);
+        return success();
+    }
+
+    private ResponseEntity<?> checkCollateralExists(String envId) throws Exception {
+        String collateralProcedure = envelopeService.collateralExist(envId);
+        JsonNode collateralNode = objectMapper.readTree(collateralProcedure);
+        String cResult = collateralNode.path("result").asText();
+
+        if (!isSuccess(cResult)) {
+            String pOutput = collateralNode.path("p_output").asText();
+            if (!isBlank(pOutput)) {
+                return failure(pOutput);
+            }
+        }
+        return null;
+    }
+
+    private TemplateResponseWithPagination<List<Envelope>> buildPagedResponse(List<Envelope> envelopes, int count,
+            int page, int size, String message) {
+
+        int totalPages = count / size;
+        if (count % size > 0) {
+            totalPages++;
+        }
+
+        Pagination pagination = new Pagination();
+        pagination.setTotalPages(totalPages);
+        pagination.setPageIndex(page);
+        pagination.setPageSize(size);
+        pagination.setFirstPage(1);
+        pagination.setLastPage(totalPages);
+        pagination.setTotalElements(count);
+
+        TemplateResponseWithPagination<List<Envelope>> response = new TemplateResponseWithPagination<>();
+        response.setError("0");
+        response.setErrorDetail(message);
+        response.setData(envelopes);
+        response.setPageable(pagination);
+        return response;
+    }
+
+    private boolean isBlank(String s) {
+        return s == null || s.isEmpty();
+    }
+
+    private boolean isSuccess(String result) {
+        return result != null && "success".equalsIgnoreCase(result);
+    }
+
+    private boolean isFailure(ResponseEntity<?> response) {
+        Object body = response.getBody();
+        return !(body instanceof Map) || !"0".equals(((Map<?, ?>) body).get("error"));
+    }
+
+    private ResponseEntity<?> ok(Object body) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(body);
+    }
+
+    private ResponseEntity<?> success() {
+        return ok(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+    }
+
+    private ResponseEntity<?> failure(String detail) {
+        return ok(Map.of("error", "1", "errorDetail", detail == null ? "" : detail));
+    }
+
+    private ResponseEntity<?> internalError() {
+        return ResponseEntity.status(HttpStatus.OK)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(utilities.buildErrorJson("Error Internal Server"));
     }
 
 }

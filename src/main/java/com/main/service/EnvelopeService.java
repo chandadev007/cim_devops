@@ -169,6 +169,17 @@ public class EnvelopeService {
         }
     }
 
+    public String envelopeCheckBox(String envId, String boxId) {
+        logger.info("Initiating envelope check box for envelope id: {}, box id: {}", envId, boxId);
+        try {
+            String result = envelopeRepository.envelopeCheckBox(envId, boxId);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error envelope check box for envelope id {}, box id {}: {}", envId, boxId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
     public Envelope getEnvelopeById(String envId) {
         logger.info("Initiating get envelope by id for envelope id: {}", envId);
         try {
@@ -289,6 +300,28 @@ public class EnvelopeService {
                     userId);
         } catch (Exception e) {
             logger.error("Error count approval envelope for {}: {}", userId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public List<Envelope> getEnvelopeByBoxId(int page, int size, String boxId) {
+        logger.info("Initiating get list of envelope for page: {}, size: {}", page, size);
+        try {
+            List<Envelope> result = envelopeRepository.getEnvelopeByBoxId(page, size, boxId);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error getting list of envelope for page: {}, size: {}: {}", page, size, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public int getEnvelopeByBoxIdCount(String boxId) {
+        logger.info("Initiating get list of envelope count for boxId: {}", boxId);
+        try {
+            int result = envelopeRepository.getEnvelopeByBoxIdCount(boxId);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error getting list of envelope count for boxId {}: {}", boxId, e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }

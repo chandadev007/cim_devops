@@ -16,7 +16,6 @@ import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Repository;
 
 import com.main.model.Box;
-import com.main.model.Envelope;
 import com.main.model.UserHistory;
 
 import jakarta.annotation.PostConstruct;
@@ -231,39 +230,6 @@ public class BoxRepository {
                 roleName, branchId);
     }
 
-    public List<Envelope> getEnvelopeByBoxId(int page, int size, String boxId) {
-
-        int offSet = (page - 1) * size;
-        String sql = "SELECT T.ENV_ID, T.ENV_NO, T.RECEIPT_SHEET, \r\n" + //
-                "       T.CUSTOMER_CIF, T.CUSTOMER_NAME, \r\n" + //
-                "       T.STATUS\r\n" + //
-                "FROM CIM_ENVELOPE T\r\n" + //
-                "WHERE T.BOX_ID = ? \r\n" + //
-                "ORDER BY T.ENV_ID DESC \r\n" + //
-                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
-
-        return jdbcTemplate.query(sql, (rs, rowNum) -> {
-            Envelope envelope = new Envelope();
-
-            envelope.setId(rs.getString("ENV_ID"));
-            envelope.setEnvNo(rs.getString("ENV_NO"));
-            envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
-            envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
-            envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
-            envelope.setStatus(rs.getString("STATUS"));
-
-            return envelope;
-        }, boxId, offSet, size);
-    }
-
-    public int getEnvelopeByBoxIdCount(String boxId) {
-        String sql = "SELECT COUNT(*) AS COUNT_VALUE " + //
-                "FROM CIM_ENVELOPE T " + //
-                "WHERE T.BOX_ID = ? ";
-
-        return jdbcTemplate.queryForObject(sql, Integer.class, boxId);
-    }
-
     public List<UserHistory> getUserHistoriesByBoxId(String boxId) {
         String sql = "SELECT T.USER_ID, T.USER_NAME, TO_CHAR(T.DATE_TIME, 'YYYY-MM-DD HH24:MI:SS')\r\n" + //
                 "       AS DATE_TIME,\r\n" + //
@@ -285,4 +251,22 @@ public class BoxRepository {
             return userHistory;
         }, boxId);
     }
+
+    public List<Map<String, String>> getActiveBox(String search, String branchId, String roleName) {
+        String sql = "SELECT T.BOX_ID, T.BOX_NO\r\n" + //
+                "FROM CIM_BOX T\r\n" + //
+                "WHERE T.STATUS = 1 \r\n" + //
+                "      AND ((? = 'Admin') OR (T.BRANCH_ID = ?))\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (UPPER(T.BOX_NO) LIKE '%' || UPPER(?) || '%'))";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Map<String, String> map = new HashMap<>();
+
+            map.put("value", rs.getString("BOX_ID"));
+            map.put("text", rs.getString("BOX_NO"));
+
+            return map;
+        }, roleName, branchId, search, search);
+    }
+
 }

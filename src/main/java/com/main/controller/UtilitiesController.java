@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import com.main.model.TemplateResponse;
 import com.main.model.TemplateSelect;
 import com.main.service.AppManagementGateWay;
+import com.main.service.BoxService;
 import com.main.service.EnvelopeService;
 import com.main.service.T24Service;
 import com.main.utils.Utilities;
@@ -23,36 +26,36 @@ import tools.jackson.databind.ObjectMapper;
 
 public class UtilitiesController {
 
+    private static final Logger log = LoggerFactory.getLogger(UtilitiesController.class);
+
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final AppManagementGateWay appManagementGateWay;
     private final Utilities utilities;
     private final EnvelopeService envelopeService;
     private final T24Service t24Service;
+    private final BoxService boxService;
 
     public UtilitiesController(AppManagementGateWay appManagementGateWay, Utilities utilities,
-            EnvelopeService envelopeService, T24Service t24Service) {
+            EnvelopeService envelopeService, T24Service t24Service, BoxService boxService) {
         this.appManagementGateWay = appManagementGateWay;
         this.utilities = utilities;
         this.envelopeService = envelopeService;
         this.t24Service = t24Service;
+        this.boxService = boxService;
     }
 
     // cim_001: get list staff by unit
     public ResponseEntity<?> cim_001(JsonNode data, String unitCode) {
         try {
-            String searchUnit = data.has("unitCode") && data.path("unitCode") != null
-                    && !data.path("unitCode").asText().isEmpty()
-                            ? data.path("unitCode").asText()
-                            : unitCode;
+            String requestedUnit = data.path("unitCode").asText("");
+            String searchUnit = isBlank(requestedUnit) ? unitCode : requestedUnit;
 
             String staffList = appManagementGateWay.getListStaffByUnit(searchUnit);
             JsonNode dataNode = objectMapper.readTree(staffList);
 
             String errorCode = dataNode.path("errorCode").asText("");
             if (!"0".equalsIgnoreCase(errorCode)) {
-                return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                        .body(utilities.buildErrorJson(
-                                dataNode.path("errorDetail").asText("User information retrieval failed")));
+                return failure(dataNode.path("errorDetail").asText("User information retrieval failed"));
             }
             JsonNode listStaffNode = dataNode.path("staffs");
 
@@ -68,17 +71,10 @@ public class UtilitiesController {
                         .collect(Collectors.toList());
             }
 
-            TemplateResponse<List<TemplateSelect>> response = new TemplateResponse<>();
-            response.setError("0");
-            response.setErrorDetail("Successfully retrieved list staff by unit");
-            response.setData(selects);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(response);
+            return ok(buildResponse(selects, "Successfully retrieved list staff by unit"));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_001 (list staff by unit)", e);
+            return internalError();
         }
     }
 
@@ -88,17 +84,10 @@ public class UtilitiesController {
             String search = data.path("search").asText("");
             List<TemplateSelect> selects = envelopeService.getMortgageType(search);
 
-            TemplateResponse<List<TemplateSelect>> response = new TemplateResponse<>();
-            response.setError("0");
-            response.setErrorDetail("Successfully retrieved list mortgage type");
-            response.setData(selects);
-
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                    .body(response);
+            return ok(buildResponse(selects, "Successfully retrieved list mortgage type"));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_002 (list mortgage type)", e);
+            return internalError();
         }
     }
 
@@ -130,21 +119,52 @@ public class UtilitiesController {
                     }
                     cifAccountList.put("collaterals", collateralList);
                 }
-
-                TemplateResponse<Map<String, Object>> response = new TemplateResponse<>();
-                response.setError("0");
-                response.setErrorDetail("Successfully retrieved CIF info");
-                response.setData(cifAccountList);
-
-                return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
-                        .body(response);
+                return ok(buildResponse(cifAccountList, "Successfully retrieved CIF info"));
             }
             return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("error", "0", "errorDetail", "Process executed successfully"));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                    .body(utilities.buildErrorJson("Error Internal Server"));
+            log.error("Error processing cim_003 (CIF info)", e);
+            return internalError();
         }
+    }
+
+    // cim_004: get active box
+    public ResponseEntity<?> cim_004(JsonNode data, String branchId, String roleName) {
+        try {
+            String search = data.path("search").asText("");
+            List<Map<String, String>> selects = boxService.getActiveBox(search, branchId, roleName);
+
+            return ok(buildResponse(selects, "Successfully retrieved list of active box"));
+        } catch (Exception e) {
+            log.error("Error processing cim_004 (list of active box)", e);
+            return internalError();
+        }
+    }
+
+    private <T> TemplateResponse<T> buildResponse(T data, String message) {
+        TemplateResponse<T> response = new TemplateResponse<>();
+        response.setError("0");
+        response.setErrorDetail(message);
+        response.setData(data);
+        return response;
+    }
+
+    private boolean isBlank(String s) {
+        return s == null || s.isEmpty();
+    }
+
+    private ResponseEntity<?> ok(Object body) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(body);
+    }
+
+    private ResponseEntity<?> failure(String detail) {
+        return ok(Map.of("error", "1", "errorDetail", detail == null ? "" : detail));
+    }
+
+    private ResponseEntity<?> internalError() {
+        return ResponseEntity.status(HttpStatus.OK)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(utilities.buildErrorJson("Error Internal Server"));
     }
 }

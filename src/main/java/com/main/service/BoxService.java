@@ -1,13 +1,13 @@
 package com.main.service;
 
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.main.model.Box;
-import com.main.model.Envelope;
 import com.main.model.UserHistory;
 import com.main.repository.BoxRepository;
 
@@ -92,28 +92,6 @@ public class BoxService {
         }
     }
 
-    public List<Envelope> getEnvelopeByBoxId(int page, int size, String boxId) {
-        logger.info("Initiating get list of envelope for page: {}, size: {}", page, size);
-        try {
-            List<Envelope> result = boxRepository.getEnvelopeByBoxId(page, size, boxId);
-            return result;
-        } catch (Exception e) {
-            logger.error("Error getting list of envelope for page: {}, size: {}: {}", page, size, e.getMessage());
-            throw new RuntimeException("Database error: " + e.getMessage());
-        }
-    }
-
-    public int getEnvelopeByBoxIdCount(String boxId) {
-        logger.info("Initiating get list of envelope count for boxId: {}", boxId);
-        try {
-            int result = boxRepository.getEnvelopeByBoxIdCount(boxId);
-            return result;
-        } catch (Exception e) {
-            logger.error("Error getting list of envelope count for boxId {}: {}", boxId, e.getMessage());
-            throw new RuntimeException("Database error: " + e.getMessage());
-        }
-    }
-
     public List<UserHistory> getUserHistoriesByBoxId(String boxId) {
         logger.info("Initiating get list of user histories for boxId: {}", boxId);
         try {
@@ -121,6 +99,19 @@ public class BoxService {
             return result;
         } catch (Exception e) {
             logger.error("Error getting list of user histories for boxId {}: {}", boxId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public List<Map<String, String>> getActiveBox(String search, String branchId, String roleName) {
+        logger.info("Initiating get list of active box for search: {}, branchId: {}, roleName: {}", search,
+                branchId, roleName);
+        try {
+            List<Map<String, String>> result = boxRepository.getActiveBox(search, branchId, roleName);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error getting list of active box for search: {}, branchId: {}, roleName: {}: {}", search,
+                    branchId, roleName, e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
