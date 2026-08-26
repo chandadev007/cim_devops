@@ -543,6 +543,8 @@ public class EnvelopeRepository {
                 "       TO_CHAR(T.RECEIVE_DATE, 'YYYY-MM-DD') AS RECEIVE_DATE, \r\n" + //
                 "       TO_CHAR(T.REGISTER_DATE, 'YYYY-MM-DD') AS REGISTER_DATE,\r\n" + //
                 "       T.BOX_ID, T.RECEIPT_SHEET,\r\n" + //
+                "       (SELECT BRANCH_NAME FROM CIM_BRANCH WHERE BRANCH_ID = T.BRANCH_ID) AS BRANCH_NAME, \r\n" + //
+                "       (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = T.BOX_ID) AS BOX_NO, \r\n" + //
                 "       T.STATUS\r\n" + //
                 "FROM CIM_ENVELOPE T \r\n" + //
                 "WHERE T.ENV_ID = ?";
@@ -553,12 +555,14 @@ public class EnvelopeRepository {
             envelope.setId(rs.getString("ENV_ID"));
             envelope.setEnvNo(rs.getString("ENV_NO"));
             envelope.setBranchId(rs.getString("BRANCH_ID"));
+            envelope.setBranchName(rs.getString("BRANCH_NAME"));
             envelope.setUnitCode(rs.getString("UNIT_ACRONYM"));
             envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
             envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
             envelope.setReceiveDate(rs.getString("RECEIVE_DATE"));
             envelope.setRegisterDate(rs.getString("REGISTER_DATE"));
             envelope.setBoxId(rs.getString("BOX_ID"));
+            envelope.setBoxNo(rs.getString("BOX_NO"));
             envelope.setStatus(rs.getString("STATUS"));
             envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
             envelope.setAddress(rs.getString("ADDRESS"));
@@ -855,15 +859,17 @@ public class EnvelopeRepository {
                 search, search, type, type);
     }
 
-    public List<Envelope> getApprovalEnvelope(int page, int size, String search, String type, String roleName,
+    public List<Map<String, Object>> getApprovalEnvelope(int page, int size, String search, String type,
+            String roleName,
             String branchId,
             String unitCode, String userId) {
 
         int offSet = (page - 1) * size;
-        String sql = "\r\n" + //
-                "WITH ENVELOPE_LIST AS\r\n" + //
-                "    (SELECT 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
+        String sql = "WITH \r\n" + //
+                "  ENVELOPE_LIST AS\r\n" + //
+                "    (SELECT 'Envelope' AS APPROVAL_TYPE, 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, \r\n"
                 + //
+                "            MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n" + //
                 "            MAX(T.CUSTOMER_CIF) AS CUSTOMER_CIF, MAX(T.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
                 "            MAX(T.BOX_ID) AS BOX_ID,\r\n" + //
                 "            MAX(T.STATUS) AS STATUS,\r\n" + //
@@ -878,9 +884,37 @@ public class EnvelopeRepository {
                 "                OR (? = 'CMD_Authorizer' AND T.STATUS = 4)\r\n" + //
                 "                OR (? = 'CSD_Inputter' AND T.BRANCH_ID = ? AND T.STATUS = 6)\r\n" + //
                 "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ? AND T.STATUS = 8))\r\n" + //
-                "     GROUP BY T.ENV_ID)\r\n" + //
+                "     GROUP BY T.ENV_ID), \r\n" + //
+                "     \r\n" + //
+                "  CYCLE_LIST AS \r\n" + //
+                "    (SELECT 'Cycle' AS APPROVAL_TYPE, A.CYCLE_ID, MAX(A.CYCLE_NO) AS CYCLE_NO, MAX(A.DESCRIPTION) AS DESCRIPTION, \r\n"
+                + //
+                "            TO_CHAR(MAX(A.START_DATE), 'YYYY-MM-DD') AS START_DATE, \r\n" + //
+                "            TO_CHAR(MAX(A.END_DATE), 'YYYY-MM-DD') AS END_DATE, \r\n" + //
+                "            MAX(A.STATUS) AS STATUS, \r\n" + //
+                "            TO_CHAR(MIN(B.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(B.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY B.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(B.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_CYCLE A LEFT JOIN CIM_USER_LOG B ON A.CYCLE_ID = B.TABLE_ID\r\n" + //
+                "     WHERE B.TABLE_NAME = 'CIM_CYCLE' \r\n" + //
+                "           AND A.STATUS = 2\r\n" + //
+                "           AND ((? = 'Admin') OR (? IN ('CSD_Authorizer', 'RMD_Authorizer')))\r\n" + //
+                "     GROUP BY A.CYCLE_ID)      \r\n" + //
                 "SELECT Z.* FROM(\r\n" + //
-                "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
+                "  SELECT X.APPROVAL_TYPE, X.ENV_TYPE, TO_CHAR(X.ENV_ID) AS ENV_ID, X.ENV_NO, TO_CHAR(X.RECEIPT_SHEET) AS RECEIPT_SHEET, \r\n"
+                + //
+                "         X.CUSTOMER_CIF, X.CUSTOMER_NAME, TO_CHAR(X.BOX_ID) AS BOX_ID, \r\n" + //
+                "         '' AS CYCLE_ID, '' AS CYCLE_NO, '' AS DESCRIPTION, \r\n" + //
+                "         X.STATUS, \r\n" + //
+                "         X.SUBMITTED_DATE, X.USER_NAME, X.DATE_TIME\r\n" + //
+                "  FROM  ENVELOPE_LIST X \r\n" + //
+                "  UNION ALL \r\n" + //
+                "  SELECT Y.APPROVAL_TYPE, '' AS ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
+                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, \r\n" + //
+                "         TO_CHAR(Y.CYCLE_ID) AS CYCLE_ID, Y.CYCLE_NO, TO_CHAR(Y.DESCRIPTION) AS DESCRIPTION, \r\n" + //
+                "         Y.STATUS, \r\n" + //
+                "         Y.SUBMITTED_DATE, Y.USER_NAME, Y.DATE_TIME\r\n" + //
+                "  FROM CYCLE_LIST Y\r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
@@ -889,40 +923,59 @@ public class EnvelopeRepository {
                 "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?))\r\n" + //
                 "ORDER BY Z.DATE_TIME DESC\r\n" + //
-                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY ";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
-            Envelope envelope = new Envelope();
+            Map<String, Object> envelope = new HashMap<>();
 
-            envelope.setId(rs.getString("ENV_ID"));
-            envelope.setEnvNo(rs.getString("ENV_NO"));
-            envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
-            envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
-            envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
-            envelope.setBoxId(rs.getString("BOX_ID"));
-            envelope.setStatus(rs.getString("STATUS"));
-            envelope.setType(rs.getString("ENV_TYPE"));
-            envelope.setSubmittedDate(rs.getString("SUBMITTED_DATE"));
-            envelope.setActionBy(rs.getString("USER_NAME"));
+            envelope.put("approvalType", rs.getString("APPROVAL_TYPE"));
+            envelope.put("type", rs.getString("ENV_TYPE"));
+
+            envelope.put("id", rs.getString("ENV_ID"));
+            envelope.put("envNo", rs.getString("ENV_NO"));
+            envelope.put("receiptSheet", rs.getString("RECEIPT_SHEET"));
+            envelope.put("customerCif", rs.getString("CUSTOMER_CIF"));
+            envelope.put("customerName", rs.getString("CUSTOMER_NAME"));
+            envelope.put("boxId", rs.getString("BOX_ID"));
+
+            envelope.put("cycleId", rs.getString("CYCLE_ID"));
+            envelope.put("cycleNo", rs.getString("CYCLE_NO"));
+            envelope.put("description", rs.getString("DESCRIPTION"));
+
+            envelope.put("status", rs.getString("STATUS"));
+            envelope.put("submittedDate", rs.getString("SUBMITTED_DATE"));
+            envelope.put("actionBy", rs.getString("USER_NAME"));
+
+            // envelope.setId(rs.getString("ENV_ID"));
+            // envelope.setEnvNo(rs.getString("ENV_NO"));
+            // envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
+            // envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
+            // envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
+            // envelope.setBoxId(rs.getString("BOX_ID"));
+            // envelope.setStatus(rs.getString("STATUS"));
+            // envelope.setType(rs.getString("ENV_TYPE"));
+            // envelope.setSubmittedDate(rs.getString("SUBMITTED_DATE"));
+            // envelope.setActionBy(rs.getString("USER_NAME"));
 
             return envelope;
         }, roleName, roleName, unitCode, roleName, roleName, roleName, branchId,
-                roleName, branchId, search, search, search, search, search,
+                roleName, branchId, roleName, roleName, search, search, search, search, search,
                 type, type, offSet, size);
     }
 
     public int countApprovalEnvelope(String search, String type, String roleName, String branchId,
             String unitCode, String userId) {
 
-        String sql = "\r\n" + //
-                "WITH ENVELOPE_LIST AS\r\n" + //
-                "    (SELECT 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
+        String sql = "WITH \r\n" + //
+                "  ENVELOPE_LIST AS\r\n" + //
+                "    (SELECT 'Envelope' AS APPROVAL_TYPE, 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, \r\n"
                 + //
+                "            MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n" + //
                 "            MAX(T.CUSTOMER_CIF) AS CUSTOMER_CIF, MAX(T.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
                 "            MAX(T.BOX_ID) AS BOX_ID,\r\n" + //
                 "            MAX(T.STATUS) AS STATUS,\r\n" + //
                 "            TO_CHAR(MIN(V.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
-                "            MAX(V.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY V.DATE_TIME) AS USER_NAME, \r\n" + //
+                "            MAX(V.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY V.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(V.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_ENVELOPE T LEFT JOIN CIM_USER_LOG V ON T.ENV_ID = V.TABLE_ID\r\n" + //
                 "     WHERE V.TABLE_NAME = 'CIM_ENVELOPE'\r\n" + //
@@ -932,20 +985,49 @@ public class EnvelopeRepository {
                 "                OR (? = 'CMD_Authorizer' AND T.STATUS = 4)\r\n" + //
                 "                OR (? = 'CSD_Inputter' AND T.BRANCH_ID = ? AND T.STATUS = 6)\r\n" + //
                 "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ? AND T.STATUS = 8))\r\n" + //
-                "     GROUP BY T.ENV_ID)\r\n" + //
+                "     GROUP BY T.ENV_ID), \r\n" + //
+                "     \r\n" + //
+                "  CYCLE_LIST AS \r\n" + //
+                "    (SELECT 'Cycle' AS APPROVAL_TYPE, A.CYCLE_ID, MAX(A.CYCLE_NO) AS CYCLE_NO, MAX(A.DESCRIPTION) AS DESCRIPTION, \r\n"
+                + //
+                "            TO_CHAR(MAX(A.START_DATE), 'YYYY-MM-DD') AS START_DATE, \r\n" + //
+                "            TO_CHAR(MAX(A.END_DATE), 'YYYY-MM-DD') AS END_DATE, \r\n" + //
+                "            MAX(A.STATUS) AS STATUS, \r\n" + //
+                "            TO_CHAR(MIN(B.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(B.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY B.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(B.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_CYCLE A LEFT JOIN CIM_USER_LOG B ON A.CYCLE_ID = B.TABLE_ID\r\n" + //
+                "     WHERE B.TABLE_NAME = 'CIM_CYCLE' \r\n" + //
+                "           AND A.STATUS = 2\r\n" + //
+                "           AND ((? = 'Admin') OR (? IN ('CSD_Authorizer', 'RMD_Authorizer')))\r\n" + //
+                "     GROUP BY A.CYCLE_ID)      \r\n" + //
                 "SELECT COUNT(*) AS COUNT_VALUE FROM(\r\n" + //
-                "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
+                "  SELECT X.APPROVAL_TYPE, X.ENV_TYPE, TO_CHAR(X.ENV_ID) AS ENV_ID, X.ENV_NO, TO_CHAR(X.RECEIPT_SHEET) AS RECEIPT_SHEET, \r\n"
+                + //
+                "         X.CUSTOMER_CIF, X.CUSTOMER_NAME, TO_CHAR(X.BOX_ID) AS BOX_ID, \r\n" + //
+                "         '' AS CYCLE_NO, '' AS DESCRIPTION, \r\n" + //
+                "         X.STATUS, \r\n" + //
+                "         X.SUBMITTED_DATE, X.USER_NAME, X.DATE_TIME\r\n" + //
+                "  FROM  ENVELOPE_LIST X \r\n" + //
+                "  UNION ALL \r\n" + //
+                "  SELECT Y.APPROVAL_TYPE, '' AS ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
+                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, \r\n" + //
+                "         Y.CYCLE_NO, TO_CHAR(Y.DESCRIPTION) AS DESCRIPTION, \r\n" + //
+                "         Y.STATUS, \r\n" + //
+                "         Y.SUBMITTED_DATE, Y.USER_NAME, Y.DATE_TIME\r\n" + //
+                "  FROM CYCLE_LIST Y\r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
-                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?)) ";
 
         return jdbcTemplate.queryForObject(sql, Integer.class,
                 roleName, roleName, unitCode, roleName, roleName, roleName, branchId,
-                roleName, branchId, search, search, search, search, search, type, type);
+                roleName, branchId, roleName, roleName, search, search, search, search, search,
+                type, type);
     }
 
     public List<Envelope> getEnvelopeByBoxId(int page, int size, String boxId) {
@@ -979,5 +1061,20 @@ public class EnvelopeRepository {
                 "WHERE T.BOX_ID = ? ";
 
         return jdbcTemplate.queryForObject(sql, Integer.class, boxId);
+    }
+
+    public List<Map<String, String>> getUnitSelect(String search) {
+        String sql = "SELECT T.UNIT_ACRONYM, T.UNIT_NAME \r\n" + //
+                "FROM CIM_UNIT T\r\n" + //
+                "WHERE ((TRIM(?) IS NULL) OR (UPPER(T.UNIT_NAME) LIKE ('%' || UPPER(?) || '%') OR UPPER(T.UNIT_ACRONYM) LIKE ('%' || UPPER(?) || '%')))";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Map<String, String> unit = new HashMap<>();
+
+            unit.put("value", rs.getString("UNIT_ACRONYM"));
+            unit.put("text", rs.getString("UNIT_NAME"));
+
+            return unit;
+        }, search, search, search);
     }
 }

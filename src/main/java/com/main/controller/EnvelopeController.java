@@ -496,11 +496,13 @@ public class EnvelopeController {
             String search = data.path("search").asText();
             String type = data.path("type").asText();
 
-            List<Envelope> envelopes = envelopeService.getApprovalEnvelope(page, size, search, type, roleName, branchId,
+            List<Map<String, Object>> envelopes = envelopeService.getApprovalEnvelope(page, size, search, type,
+                    roleName, branchId,
                     unitCode, userId);
             int count = envelopeService.countApprovalEnvelope(search, type, roleName, branchId, unitCode, userId);
 
-            TemplateResponseWithPagination<List<Envelope>> response = buildPagedResponse(envelopes, count, page, size,
+            TemplateResponseWithPagination<List<Map<String, Object>>> response = buildPagedResponse(envelopes, count,
+                    page, size,
                     "Success");
             return ok(response);
         } catch (Exception e) {
@@ -513,7 +515,7 @@ public class EnvelopeController {
             String userId, String userName, String comment) throws Exception {
         String procedureResult = envelopeService.envelopeApprove(envId, stage, boxId, receiptSheet);
         JsonNode procedureNode = objectMapper.readTree(procedureResult);
-        String pResult = procedureNode.path("result").asText();
+        String pResult = procedureNode.path("p_result").asText();
 
         if (!isSuccess(pResult)) {
             return failure("The process failed to execute: " + pResult);
@@ -527,7 +529,7 @@ public class EnvelopeController {
             throws Exception {
         String procedureResult = envelopeService.envelopeReject(envId, stage);
         JsonNode procedureNode = objectMapper.readTree(procedureResult);
-        String pResult = procedureNode.path("result").asText();
+        String pResult = procedureNode.path("p_result").asText();
 
         if (!isSuccess(pResult)) {
             return failure("The process failed to execute: " + pResult);
@@ -540,7 +542,7 @@ public class EnvelopeController {
     private ResponseEntity<?> checkCollateralExists(String envId) throws Exception {
         String collateralProcedure = envelopeService.collateralExist(envId);
         JsonNode collateralNode = objectMapper.readTree(collateralProcedure);
-        String cResult = collateralNode.path("result").asText();
+        String cResult = collateralNode.path("p_result").asText();
 
         if (!isSuccess(cResult)) {
             String pOutput = collateralNode.path("p_output").asText();
@@ -551,7 +553,8 @@ public class EnvelopeController {
         return null;
     }
 
-    private TemplateResponseWithPagination<List<Envelope>> buildPagedResponse(List<Envelope> envelopes, int count,
+    private <T> TemplateResponseWithPagination<T> buildPagedResponse(
+            T envelopes, int count,
             int page, int size, String message) {
 
         int totalPages = count / size;
@@ -567,7 +570,7 @@ public class EnvelopeController {
         pagination.setLastPage(totalPages);
         pagination.setTotalElements(count);
 
-        TemplateResponseWithPagination<List<Envelope>> response = new TemplateResponseWithPagination<>();
+        TemplateResponseWithPagination<T> response = new TemplateResponseWithPagination<>();
         response.setError("0");
         response.setErrorDetail(message);
         response.setData(envelopes);

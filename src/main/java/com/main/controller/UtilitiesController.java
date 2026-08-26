@@ -142,6 +142,32 @@ public class UtilitiesController {
         }
     }
 
+    // cim_005: get list unit
+    public ResponseEntity<?> cim_005(JsonNode data) {
+        try {
+            String search = data.path("search").asText("");
+            List<Map<String, String>> selects = envelopeService.getUnitSelect(search);
+
+            return ok(buildResponse(selects, "Successfully retrieved list of unit"));
+        } catch (Exception e) {
+            log.error("Error processing cim_005 (list of unit)", e);
+            return internalError();
+        }
+    }
+
+    // cim_006: get all boxes
+    public ResponseEntity<?> cim_006(JsonNode data) {
+        try {
+            String search = data.path("search").asText("");
+            List<Map<String, String>> selects = boxService.getAllBoxes(search);
+
+            return ok(buildResponse(selects, "Successfully retrieved all boxes"));
+        } catch (Exception e) {
+            log.error("Error processing cim_006 (all boxes)", e);
+            return internalError();
+        }
+    }
+
     private <T> TemplateResponse<T> buildResponse(T data, String message) {
         TemplateResponse<T> response = new TemplateResponse<>();
         response.setError("0");

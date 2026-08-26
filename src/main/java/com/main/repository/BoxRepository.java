@@ -162,6 +162,7 @@ public class BoxRepository {
         String sql = "SELECT T.BOX_ID, T.BOX_NO, T.BRANCH_ID, T.VAULT, T.NOTED, \r\n" + //
                 "       T.STATUS, T.QR_CODE, \r\n" + //
                 "       T.CAPACITY, \r\n" + //
+                "       (SELECT BRANCH_NAME FROM CIM_BRANCH WHERE BRANCH_ID = T.BRANCH_ID) AS BRANCH_NAME, \r\n" + //
                 "       (SELECT COUNT(*) FROM CIM_ENVELOPE WHERE BOX_ID = T.BOX_ID) AS STORED_ENVELOPE \r\n" + //
                 "FROM CIM_BOX T \r\n" + //
                 "WHERE T.BOX_ID = ?";
@@ -172,6 +173,7 @@ public class BoxRepository {
             box.setBoxId(rs.getString("BOX_ID"));
             box.setBoxNo(rs.getString("BOX_NO"));
             box.setBranchId(rs.getString("BRANCH_ID"));
+            box.setBranchName(rs.getString("BRANCH_NAME"));
             box.setVault(rs.getString("VAULT"));
             box.setNoted(rs.getString("NOTED"));
             box.setStatus(rs.getString("STATUS"));
@@ -188,7 +190,8 @@ public class BoxRepository {
         int offSet = (page - 1) * size;
         String sql = "SELECT T.BOX_ID, T.BOX_NO, T.BRANCH_ID, T.VAULT, T.NOTED,\r\n" + //
                 "       T.STATUS, T.QR_CODE,\r\n" + //
-                "       T.CAPACITY,\r\n" + //
+                "       T.CAPACITY, \r\n" + //
+                "       (SELECT BRANCH_NAME FROM CIM_BRANCH WHERE BRANCH_ID = T.BRANCH_ID) AS BRANCH_NAME, \r\n" + //
                 "       (SELECT COUNT(*) FROM CIM_ENVELOPE WHERE BOX_ID = T.BOX_ID) AS STORED_ENVELOPE \r\n" + //
                 "FROM CIM_BOX T\r\n" + //
                 "WHERE 1 = 1\r\n" + //
@@ -205,6 +208,7 @@ public class BoxRepository {
             box.setBoxId(rs.getString("BOX_ID"));
             box.setBoxNo(rs.getString("BOX_NO"));
             box.setBranchId(rs.getString("BRANCH_ID"));
+            box.setBranchName(rs.getString("BRANCH_NAME"));
             box.setVault(rs.getString("VAULT"));
             box.setNoted(rs.getString("NOTED"));
             box.setStatus(rs.getString("STATUS"));
@@ -267,6 +271,22 @@ public class BoxRepository {
 
             return map;
         }, roleName, branchId, search, search);
+    }
+
+    public List<Map<String, String>> getAllBoxes(String search) {
+        String sql = "SELECT T.BOX_ID, T.BOX_NO\r\n" + //
+                "FROM CIM_BOX T\r\n" + //
+                "WHERE 1 = 1 \r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (UPPER(T.BOX_NO) LIKE '%' || UPPER(?) || '%'))";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Map<String, String> map = new HashMap<>();
+
+            map.put("value", rs.getString("BOX_ID"));
+            map.put("text", rs.getString("BOX_NO"));
+
+            return map;
+        }, search, search);
     }
 
 }

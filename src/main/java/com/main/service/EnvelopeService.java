@@ -1,6 +1,8 @@
 package com.main.service;
 
 import java.util.List;
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -279,7 +281,8 @@ public class EnvelopeService {
         }
     }
 
-    public List<Envelope> getApprovalEnvelope(int page, int size, String search, String type, String roleName,
+    public List<Map<String, Object>> getApprovalEnvelope(int page, int size, String search, String type,
+            String roleName,
             String branchId,
             String unitCode, String userId) {
         logger.info("Initiating get approval envelope for: {}", userId);
@@ -322,6 +325,15 @@ public class EnvelopeService {
             return result;
         } catch (Exception e) {
             logger.error("Error getting list of envelope count for boxId {}: {}", boxId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public List<Map<String, String>> getUnitSelect(String search) {
+        try {
+            return envelopeRepository.getUnitSelect(search);
+        } catch (Exception e) {
+            logger.error("Error getting list of unit for search {}: {}", search, e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }

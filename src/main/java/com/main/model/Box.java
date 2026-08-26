@@ -6,6 +6,7 @@ public class Box {
     private String boxId;
     private String boxNo;
     private String branchId;
+    private String branchName;
     private String vault;
     private String noted;
     private String qrContent;
@@ -18,12 +19,28 @@ public class Box {
     private List<Envelope> envelopes;
     private List<UserHistory> userHistories;
 
+    public String getBranchName() {
+        return branchName;
+    }
+
+    public void setBranchName(String branchName) {
+        this.branchName = branchName;
+    }
+
     public String getFreePercent() {
+        if (isBlank(capacity) || capacity.equals("0")) {
+            return null;
+        }
+
         double capa = Double.parseDouble(this.capacity);
         double stor = Double.parseDouble(this.stored);
         double free = capa - stor;
         this.freePercent = String.valueOf((free / capa) * 100);
         return freePercent;
+    }
+
+    private boolean isBlank(String s) {
+        return s == null || s.isEmpty();
     }
 
     public void setFreePercent(String freePercent) {

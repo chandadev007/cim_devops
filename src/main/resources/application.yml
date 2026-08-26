@@ -3,6 +3,13 @@ spring:
   application:
     name: cim
 
+  devtools:
+    restart:
+      enabled: true
+      exclude: static/**,public/**
+    livereload:
+      enabled: true
+
   datasource:
     applicationdb:
       url: jdbc:oracle:thin:@//10.195.55.48:1521/TESTAPPDB

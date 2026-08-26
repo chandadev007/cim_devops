@@ -115,4 +115,15 @@ public class BoxService {
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
+
+    public List<Map<String, String>> getAllBoxes(String search) {
+        logger.info("Initiating get list of all boxes for search: {}", search);
+        try {
+            List<Map<String, String>> result = boxRepository.getAllBoxes(search);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error getting list of all boxes for search: {}: {}", search, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
 }

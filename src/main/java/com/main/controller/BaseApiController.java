@@ -203,6 +203,12 @@ public class BaseApiController {
                                 case "cim_004" ->
                                         utilitiesController.cim_004(data, branchId, getFirstRole(userRoles, roleAdmin));
 
+                                // cim_005 : GET LIST UNIT
+                                case "cim_005" -> utilitiesController.cim_005(data);
+
+                                // cim_006 : GET ALL BOXES
+                                case "cim_006" -> utilitiesController.cim_006(data);
+
                                 // cim_101 : ENVELOPE_CREATE
                                 case "cim_101" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? envelopeController.cim_101(data, branchId, unitCode, userId, userName)
@@ -302,9 +308,35 @@ public class BaseApiController {
                                                 getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer, roleCsdInputter));
 
                                 // cim_301: create new stock cycle
-                                case "cim_301" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter, roleCsdAuthorizer)
-                                                ? stockCycleController.cim_301(data, branchId, unitCode, userId,
-                                                                userName)
+                                case "cim_301" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter, roleCsdAuthorizer,
+                                                roleRmdInputter, roleRmdAuthorizer)
+                                                                ? stockCycleController.cim_301(data, branchId, unitCode,
+                                                                                userId,
+                                                                                userName)
+                                                                : forbidden();
+
+                                // cim_302: edit stock cycle
+                                case "cim_302" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter, roleCsdAuthorizer,
+                                                roleRmdInputter, roleRmdAuthorizer)
+                                                                ? stockCycleController.cim_302(data, userId, userName)
+                                                                : forbidden();
+
+                                // cim_303: get detail of stock cycle
+                                case "cim_303" -> stockCycleController.cim_303(data);
+
+                                // cim_304: get list of stock cycle
+                                case "cim_304" -> stockCycleController.cim_304(data, branchId,
+                                                getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer,
+                                                                roleCsdInputter, roleRmdInputter, roleRmdAuthorizer));
+
+                                // cim_305: approve stock cycle
+                                case "cim_305" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                                ? stockCycleController.cim_305(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_306: reject stock cycle
+                                case "cim_306" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                                ? stockCycleController.cim_306(data, userId, userName)
                                                 : forbidden();
 
                                 default -> badRequest("The process are not matching");

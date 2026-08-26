@@ -6,6 +6,7 @@ public class Envelope {
     private String id;
     private String envNo;
     private String branchId;
+    private String branchName;
     private String unitCode;
     private String customerCif;
     private String customerName;
@@ -13,7 +14,8 @@ public class Envelope {
     private String registerDate;
     private String address;
     private String status;
-    public String boxId;
+    private String boxId;
+    private String boxNo;
     private String receiptSheet;
     private String type;
 
@@ -21,9 +23,9 @@ public class Envelope {
     private String actionBy;
     private String actionDate;
 
-    public List<Mortgage> mortgages;
-    public List<Collateral> collaterals;
-    public List<UserHistory> userHistories;
+    private List<Mortgage> mortgages;
+    private List<Collateral> collaterals;
+    private List<UserHistory> userHistories;
 
     public String getId() {
         return id;
@@ -175,6 +177,22 @@ public class Envelope {
 
     public void setActionDate(String actionDate) {
         this.actionDate = actionDate;
+    }
+
+    public String getBoxNo() {
+        return boxNo;
+    }
+
+    public void setBoxNo(String boxNo) {
+        this.boxNo = boxNo;
+    }
+
+    public String getBranchName() {
+        return branchName;
+    }
+
+    public void setBranchName(String branchName) {
+        this.branchName = branchName;
     }
 
 }
