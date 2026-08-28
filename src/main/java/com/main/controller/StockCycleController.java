@@ -162,12 +162,14 @@ public class StockCycleController {
         try {
             int page = data.path("pageIndex").asInt(1);
             int size = data.path("pageSize").asInt(10);
+            String startDate = data.path("startDate").asText();
+            String endDate = data.path("endDate").asText();
             String search = data.path("search").asText();
             String status = data.path("status").asText();
 
-            List<StockCycle> stockCycles = stockCycleService.getCyclePage(page, size, search, status, roleName,
-                    branchId);
-            int count = stockCycleService.countCyclePage(search, status, roleName, branchId);
+            List<StockCycle> stockCycles = stockCycleService.getCyclePage(page, size, search, status, startDate,
+                    endDate, roleName, branchId);
+            int count = stockCycleService.countCyclePage(search, status, startDate, endDate, roleName, branchId);
 
             TemplateResponseWithPagination<List<StockCycle>> response = buildPagedResponse(stockCycles, count, page,
                     size, "Cycle list retrieved successfully");

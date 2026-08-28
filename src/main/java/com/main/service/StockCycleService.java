@@ -126,24 +126,27 @@ public class StockCycleService {
         }
     }
 
-    public List<StockCycle> getCyclePage(int page, int size, String search, String status, String roleName,
+    public List<StockCycle> getCyclePage(int page, int size, String search, String status, String startDate,
+            String endDate, String roleName,
             String branchId) {
         logger.info(
                 "Initiating get cycle page for page: {}, size: {}, search: {}, status: {}, roleName: {}, branchId: {}",
                 page, size, search, status, roleName, branchId);
         try {
-            return stockCycleRepository.getCyclePage(page, size, search, status, roleName, branchId);
+            return stockCycleRepository.getCyclePage(page, size, search, status, startDate, endDate, roleName,
+                    branchId);
         } catch (Exception e) {
             logger.error("Error getting cycle page: {}", e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
 
-    public int countCyclePage(String search, String status, String roleName, String branchId) {
+    public int countCyclePage(String search, String status, String startDate, String endDate, String roleName,
+            String branchId) {
         logger.info("Initiating count cycle page for search: {}, status: {}, roleName: {}, branchId: {}", search,
                 status, roleName, branchId);
         try {
-            return stockCycleRepository.countCyclePage(search, status, roleName, branchId);
+            return stockCycleRepository.countCyclePage(search, status, startDate, endDate, roleName, branchId);
         } catch (Exception e) {
             logger.error("Error counting cycle page: {}", e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
@@ -196,6 +199,17 @@ public class StockCycleService {
             return stockCycleRepository.getCycleMemberByCycleId(cycleId);
         } catch (Exception e) {
             logger.error("Error getting cycle member by cycle id: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public List<Map<String, Object>> getVaultSelect(String search, String branchCode, String roleName) {
+        logger.info("Initiating get vault select for search: {}, branchCode: {}, roleName: {}", search,
+                branchCode, roleName);
+        try {
+            return stockCycleRepository.getVaultSelect(search, branchCode, roleName);
+        } catch (Exception e) {
+            logger.error("Error getting vault select: {}", e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }

@@ -351,8 +351,8 @@ public class StockCycleRepository {
         }
     }
 
-    public List<StockCycle> getCyclePage(int page, int size, String search, String status, String roleName,
-            String branchId) {
+    public List<StockCycle> getCyclePage(int page, int size, String search, String status, String startDate,
+            String endDate, String roleName, String branchId) {
 
         int offset = (page - 1) * size;
         String sql = "SELECT T.CYCLE_ID, T.CYCLE_NO, T.BRANCH_ID, \r\n" + //
@@ -363,6 +363,8 @@ public class StockCycleRepository {
                 "FROM CIM_CYCLE T \r\n" + //
                 "WHERE ((TRIM(?) IS NULL) OR (UPPER(T.CYCLE_NO) LIKE ('%' || UPPER(?) || '%'))) \r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (T.STATUS = ?))\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(T.START_DATE, 'YYYY-MM-DD') <= ?))\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(T.END_DATE, 'YYYY-MM-DD') >= ?))\r\n" + //
                 "      AND (? IN ('Admin', 'RMD_Inputter', 'RMD_Authorizer') OR (? IN ('CDS_Inputter', 'CSD_Authorizer') AND T.BRANCH_ID = ?))\r\n"
                 + //
                 "ORDER BY T.CYCLE_ID DESC \r\n" + //
@@ -380,18 +382,23 @@ public class StockCycleRepository {
             stockCycle.setStatus(rs.getString("STATUS"));
 
             return stockCycle;
-        }, search, search, status, status, roleName, roleName, branchId, offset, size);
+        }, search, search, status, status, startDate, startDate, endDate, endDate, roleName, roleName, branchId, offset,
+                size);
     }
 
-    public int countCyclePage(String search, String status, String roleName, String branchId) {
+    public int countCyclePage(String search, String status, String startDate, String endDate, String roleName,
+            String branchId) {
 
         String sql = "SELECT COUNT(*) AS COUNT \r\n" + //
                 "FROM CIM_CYCLE T \r\n" + //
                 "WHERE ((TRIM(?) IS NULL) OR (UPPER(T.CYCLE_NO) LIKE ('%' || UPPER(?) || '%'))) \r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (T.STATUS = ?))\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(T.START_DATE, 'YYYY-MM-DD') <= ?))\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(T.END_DATE, 'YYYY-MM-DD') >= ?))\r\n" + //
                 "      AND (? IN ('Admin', 'RMD_Inputter', 'RMD_Authorizer') OR (? IN ('CDS_Inputter', 'CSD_Authorizer') AND T.BRANCH_ID = ?))";
 
-        return jdbcTemplate.queryForObject(sql, Integer.class, search, search, status, status, roleName, roleName,
+        return jdbcTemplate.queryForObject(sql, Integer.class, search, search, status, status, startDate, startDate,
+                endDate, endDate, roleName, roleName,
                 branchId);
     }
 
@@ -504,6 +511,23 @@ public class StockCycleRepository {
 
             return member;
         }, cycleId);
+    }
+
+    public List<Map<String, Object>> getVaultSelect(String search, String branchCode, String roleName) {
+        String sql = "SELECT T.VAULT_CODE, T.VAULT_NAME \r\n" + //
+                "FROM CIM_VAULT T \r\n" + //
+                "WHERE T.STATUS = 0 \r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (UPPER(T.VAULT_NAME) LIKE '%' || UPPER(?) || '%'))\r\n" + //
+                "      AND ((? = 'Admin') OR (? <> 'Admin' AND T.BRANCH_CODE = ?)) ";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Map<String, Object> vault = new HashMap<>();
+
+            vault.put("value", rs.getString("VAULT_CODE"));
+            vault.put("text", rs.getString("VAULT_NAME"));
+
+            return vault;
+        }, search, search, roleName, roleName, branchCode);
     }
 
 }

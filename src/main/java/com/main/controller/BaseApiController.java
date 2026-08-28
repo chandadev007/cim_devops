@@ -90,7 +90,7 @@ public class BaseApiController {
                 this.utilities = utilities;
 
                 this.utilitiesController = new UtilitiesController(appManagementGateWay, utilities, envelopeService,
-                                t24Service, boxService);
+                                t24Service, boxService, stockCycleService);
                 this.envelopeController = new EnvelopeController(utilities, envelopeService);
                 this.boxController = new BoxController(utilities, boxService, envelopeService);
                 this.stockCycleController = new StockCycleController(utilities, stockCycleService);
@@ -208,6 +208,10 @@ public class BaseApiController {
 
                                 // cim_006 : GET ALL BOXES
                                 case "cim_006" -> utilitiesController.cim_006(data);
+
+                                // cim_007 : GET LIST VAULT
+                                case "cim_007" ->
+                                        utilitiesController.cim_007(data, branchId, getFirstRole(userRoles, roleAdmin));
 
                                 // cim_101 : ENVELOPE_CREATE
                                 case "cim_101" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)

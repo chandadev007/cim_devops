@@ -573,7 +573,7 @@ public class EnvelopeRepository {
 
     public List<Mortgage> getMortgagesByEnvId(String envId) {
         String sql = "SELECT T.MORTGAGE_ID, T.MORTGAGE_TYPE_ID, T.MORTGAGE_REF, \r\n" + //
-                "       T.QTY, T.ORIGINAL, T.TRUE_COPY, T.COPY_SIGN, T.COPY\r\n" + //
+                "       T.QTY, T.ORIGINAL, T.TRUE_COPY, T.COPY_SIGN, T.COPY, T.MORTGAGE_STATUS\r\n" + //
                 "FROM CIM_MORTGAGE T\r\n" + //
                 "WHERE T.ENV_ID = ?";
 
@@ -588,6 +588,7 @@ public class EnvelopeRepository {
             mortgage.setTrueCopy(rs.getString("TRUE_COPY"));
             mortgage.setCopySign(rs.getString("COPY_SIGN"));
             mortgage.setCopy(rs.getString("COPY"));
+            mortgage.setMortStatus(rs.getString("MORTGAGE_STATUS"));
 
             return mortgage;
         }, envId);

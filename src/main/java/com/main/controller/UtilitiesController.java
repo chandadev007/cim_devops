@@ -18,6 +18,7 @@ import com.main.model.TemplateSelect;
 import com.main.service.AppManagementGateWay;
 import com.main.service.BoxService;
 import com.main.service.EnvelopeService;
+import com.main.service.StockCycleService;
 import com.main.service.T24Service;
 import com.main.utils.Utilities;
 
@@ -34,14 +35,17 @@ public class UtilitiesController {
     private final EnvelopeService envelopeService;
     private final T24Service t24Service;
     private final BoxService boxService;
+    private final StockCycleService stockCycleService;
 
     public UtilitiesController(AppManagementGateWay appManagementGateWay, Utilities utilities,
-            EnvelopeService envelopeService, T24Service t24Service, BoxService boxService) {
+            EnvelopeService envelopeService, T24Service t24Service, BoxService boxService,
+            StockCycleService stockCycleService) {
         this.appManagementGateWay = appManagementGateWay;
         this.utilities = utilities;
         this.envelopeService = envelopeService;
         this.t24Service = t24Service;
         this.boxService = boxService;
+        this.stockCycleService = stockCycleService;
     }
 
     // cim_001: get list staff by unit
@@ -164,6 +168,19 @@ public class UtilitiesController {
             return ok(buildResponse(selects, "Successfully retrieved all boxes"));
         } catch (Exception e) {
             log.error("Error processing cim_006 (all boxes)", e);
+            return internalError();
+        }
+    }
+
+    // cim_007: get list vault
+    public ResponseEntity<?> cim_007(JsonNode data, String branchId, String roleName) {
+        try {
+            String search = data.path("search").asText("");
+            List<Map<String, Object>> selects = stockCycleService.getVaultSelect(search, branchId, roleName);
+
+            return ok(buildResponse(selects, "Successfully retrieved list of vault"));
+        } catch (Exception e) {
+            log.error("Error processing cim_007 (list of vault)", e);
             return internalError();
         }
     }

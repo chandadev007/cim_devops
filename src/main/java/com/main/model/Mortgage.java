@@ -9,7 +9,16 @@ public class Mortgage {
     private String trueCopy;
     private String copySign;
     private String copy;
+    private String mortStatus;
     private String status;
+
+    public String getMortStatus() {
+        return mortStatus;
+    }
+
+    public void setMortStatus(String mortStatus) {
+        this.mortStatus = mortStatus;
+    }
 
     public String getStatus() {
         return status;
