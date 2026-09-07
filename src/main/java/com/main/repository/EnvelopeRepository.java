@@ -657,9 +657,7 @@ public class EnvelopeRepository {
     }
 
     public List<Map<String, Object>> getEnvelopPageList(int page, int size, String search, String status,
-            String roleName,
-            String type,
-            String branchId, String unitCode, String userId) {
+            String roleName, String type, String branchId, String unitCode, String userId) {
 
         int offSet = (page - 1) * size;
         String sql = "WITH ENVELOPE_LIST AS\r\n" + //
@@ -714,11 +712,13 @@ public class EnvelopeRepository {
                 "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE, \r\n" + //
                 "            MAX(E.REASON) AS REASON,\r\n" + //
                 "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
+                "            MAX(CE.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
                 "            MAX(E.STATUS) AS STATUS,\r\n" + //
                 "            TO_CHAR(MIN(F.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
                 "            MAX(F.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY F.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
+                "                        LFFT JOIN CIM_ENVELOPE CE ON E.CUSTOMER_CIF = CE.CUSTOMER_CIF\r\n" + //
                 "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
                 "           AND E.STATUS IN (10)\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND E.UNIT_CODE = ? AND (F.USER_ID = ? AND F.STATUS = 1))\r\n"
@@ -756,7 +756,7 @@ public class EnvelopeRepository {
                 "  FROM BORROW_LIST BL \r\n" + //
                 "  UNION \r\n" + //
                 "  SELECT RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
-                "         RL.CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO, \r\n" + //
+                "         RL.CUSTOMER_CIF, RL.CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO, \r\n" + //
                 "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
                 + //
                 "         TO_CHAR(RL.RELEASE_ID) AS RELEASE_ID, RL.RELEASE_DATE, TO_CHAR(RL.REASON) AS REASON, \r\n" + //
@@ -939,7 +939,7 @@ public class EnvelopeRepository {
             String status, String branchId, String unitCode, String userId) {
 
         int offSet = (page - 1) * size;
-        String sql = "WITH \r\n" + //
+        String sql = "WITH\r\n" + //
                 "  ENVELOPE_LIST AS\r\n" + //
                 "    (SELECT 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
                 + //
@@ -990,17 +990,20 @@ public class EnvelopeRepository {
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND C.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND C.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
                 "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10)))\r\n" + //
-                "     GROUP BY C.BORROW_ID), \r\n" + //
+                "     GROUP BY C.BORROW_ID),\r\n" + //
                 "  RELEASE_LIST AS\r\n" + //
                 "    (SELECT 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
-                "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE, \r\n" + //
+                "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE,\r\n" + //
                 "            MAX(E.REASON) AS REASON,\r\n" + //
                 "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
+                "            MAX(CE.CUSTOMER_NAME) AS CUSTOMER_NAME, \r\n" + //
                 "            MAX(E.STATUS) AS STATUS,\r\n" + //
                 "            TO_CHAR(MIN(F.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
                 "            MAX(F.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY F.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
-                "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
+                "     FROM CIM_RELEASE E \r\n" + //
+                "     LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID \r\n" + //
+                "     LEFT JOIN CIM_ENVELOPE CE ON E.CUSTOMER_CIF = CE.CUSTOMER_CIF\r\n" + //
                 "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND E.UNIT_CODE = ? AND (F.USER_ID = ? AND F.STATUS = 1))\r\n"
                 + //
@@ -1020,9 +1023,9 @@ public class EnvelopeRepository {
                 + //
                 "         EL.CUSTOMER_CIF, EL.CUSTOMER_NAME, TO_CHAR(EL.BOX_ID) AS BOX_ID,\r\n" + //
                 "         (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = EL.BOX_ID) AS BOX_NO,\r\n" + //
-                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE,\r\n"
                 + //
-                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON,\r\n" + //
                 "         EL.STATUS,\r\n" + //
                 "         EL.SUBMITTED_DATE, EL.USER_NAME, EL.DATE_TIME\r\n" + //
                 "  FROM  ENVELOPE_LIST EL\r\n" + //
@@ -1032,18 +1035,18 @@ public class EnvelopeRepository {
                 "         TO_CHAR(BL.BORROW_ID) AS BORROW_ID, TO_CHAR(BL.BORROW_NAME) AS BORROW_NAME,\r\n" + //
                 "         TO_CHAR(BL.BORROWER_CIF) AS BORROWER_CIF, TO_CHAR(BL.PURPOSE) AS PURPOSE, TO_CHAR(BL.DEPARTMENT) AS DEPARTMENT,\r\n"
                 + //
-                "         TO_CHAR(BL.EX_RETURN_DATE) AS EX_RETURN_DATE, \r\n" + //
-                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         TO_CHAR(BL.EX_RETURN_DATE) AS EX_RETURN_DATE,\r\n" + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON,\r\n" + //
                 "         BL.STATUS,\r\n" + //
                 "         BL.SUBMITTED_DATE, BL.USER_NAME, BL.DATE_TIME\r\n" + //
-                "  FROM BORROW_LIST BL \r\n" + //
-                "  UNION \r\n" + //
-                "  SELECT RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
-                "         RL.CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO, \r\n" + //
-                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                "  FROM BORROW_LIST BL\r\n" + //
+                "  UNION\r\n" + //
+                "  SELECT RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "         RL.CUSTOMER_CIF, RL.CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE,\r\n"
                 + //
-                "         TO_CHAR(RL.RELEASE_ID) AS RELEASE_ID, RL.RELEASE_DATE, TO_CHAR(RL.REASON) AS REASON, \r\n" + //
-                "         RL.STATUS, \r\n" + //
+                "         TO_CHAR(RL.RELEASE_ID) AS RELEASE_ID, RL.RELEASE_DATE, TO_CHAR(RL.REASON) AS REASON,\r\n" + //
+                "         RL.STATUS,\r\n" + //
                 "         RL.SUBMITTED_DATE, RL.USER_NAME, RL.DATE_TIME\r\n" + //
                 "  FROM RELEASE_LIST RL\r\n" + //
                 ")Z\r\n" + //
@@ -1285,11 +1288,13 @@ public class EnvelopeRepository {
                 "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE, \r\n" + //
                 "            MAX(E.REASON) AS REASON,\r\n" + //
                 "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
+                "            MAX(CE.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
                 "            MAX(E.STATUS) AS STATUS,\r\n" + //
                 "            TO_CHAR(MIN(F.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
                 "            MAX(F.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY F.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
+                "                        LEFT JOIN CIM_ENVELOPE CE ON E.CUSTOMER_CIF = CE.CUSTOMER_CIF\r\n" + //
                 "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
                 "           AND ((? = 'Admin' AND E.STATUS IN (1, 2, 4, 6, 8)) OR (? = 'ICD_Authorizer' AND E.UNIT_CODE = ? AND E.STATUS = 1)\r\n"
                 + //
