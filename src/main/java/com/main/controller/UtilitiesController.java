@@ -185,6 +185,32 @@ public class UtilitiesController {
         }
     }
 
+    // cim_008: get list envelope by cif
+    public ResponseEntity<?> cim_008(JsonNode data) {
+        try {
+            String cif = data.path("customerCif").asText();
+            List<Map<String, String>> selects = envelopeService.getEnvelopeByCif(cif);
+
+            return ok(buildResponse(selects, "Successfully retrieved list of envelope"));
+        } catch (Exception e) {
+            log.error("Error processing cim_008 (list of envelope)", e);
+            return internalError();
+        }
+    }
+
+    // cim_009: get list envelope by cif for release
+    public ResponseEntity<?> cim_009(JsonNode data) {
+        try {
+            String cif = data.path("customerCif").asText();
+            List<Map<String, String>> selects = envelopeService.getEnvelopeByCifForRelease(cif);
+
+            return ok(buildResponse(selects, "Successfully retrieved list of envelope for release"));
+        } catch (Exception e) {
+            log.error("Error processing cim_009 (list of envelope for release)", e);
+            return internalError();
+        }
+    }
+
     private <T> TemplateResponse<T> buildResponse(T data, String message) {
         TemplateResponse<T> response = new TemplateResponse<>();
         response.setError("0");

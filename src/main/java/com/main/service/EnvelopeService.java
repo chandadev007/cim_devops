@@ -232,7 +232,8 @@ public class EnvelopeService {
         }
     }
 
-    public List<Envelope> getEnvelopPageList(int page, int size, String search, String status, String roleName,
+    public List<Map<String, Object>> getEnvelopPageList(int page, int size, String search, String status,
+            String roleName,
             String type, String branchId, String unitCode, String userId) {
         logger.info("Initiating get envelop page list for search: {}", search);
         try {
@@ -255,7 +256,8 @@ public class EnvelopeService {
         }
     }
 
-    public List<Envelope> getEnvelopeListMyRequests(int page, int size, String search, String roleName, String type,
+    public List<Map<String, Object>> getEnvelopeListMyRequests(int page, int size, String search, String roleName,
+            String type,
             String status, String branchId,
             String unitCode, String userId) {
         logger.info("Initiating get envelope list my requests for search: {}", search);
@@ -338,4 +340,21 @@ public class EnvelopeService {
         }
     }
 
+    public List<Map<String, String>> getEnvelopeByCif(String cif) {
+        try {
+            return envelopeRepository.getEnvelopeByCif(cif);
+        } catch (Exception e) {
+            logger.error("Error getting list of envelope for cif {}: {}", cif, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public List<Map<String, String>> getEnvelopeByCifForRelease(String cif) {
+        try {
+            return envelopeRepository.getEnvelopeByCifForRelease(cif);
+        } catch (Exception e) {
+            logger.error("Error getting list of envelope for cif {}: {}", cif, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
 }

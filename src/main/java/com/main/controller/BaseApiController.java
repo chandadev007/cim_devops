@@ -25,8 +25,10 @@ import com.main.model.UserInformation;
 import com.main.model.UserRole;
 import com.main.service.AppManagementGateWay;
 import com.main.service.BoxService;
+import com.main.service.BorrowService;
 import com.main.service.EnvelopeService;
 import com.main.service.FileManagementGateway;
+import com.main.service.ReleaseService;
 import com.main.service.StockCycleService;
 import com.main.service.T24Service;
 import com.main.utils.Utilities;
@@ -81,10 +83,13 @@ public class BaseApiController {
         private final EnvelopeController envelopeController;
         private final BoxController boxController;
         private final StockCycleController stockCycleController;
+        private final BorrowController borrowController;
+        private final ReleaseController releaseController;
 
         public BaseApiController(FileManagementGateway fileManagementGateway, AppManagementGateWay appManagementGateWay,
                         Utilities utilities, EnvelopeService envelopeService, T24Service t24Service,
-                        BoxService boxService, StockCycleService stockCycleService) {
+                        BoxService boxService, StockCycleService stockCycleService, BorrowService borrowService,
+                        ReleaseService releaseService) {
                 this.fileManagementGateway = fileManagementGateway;
                 this.appManagementGateWay = appManagementGateWay;
                 this.utilities = utilities;
@@ -94,6 +99,8 @@ public class BaseApiController {
                 this.envelopeController = new EnvelopeController(utilities, envelopeService);
                 this.boxController = new BoxController(utilities, boxService, envelopeService);
                 this.stockCycleController = new StockCycleController(utilities, stockCycleService);
+                this.borrowController = new BorrowController(utilities, borrowService, envelopeService);
+                this.releaseController = new ReleaseController(utilities, releaseService, envelopeService);
         }
 
         @PostMapping(value = "/upload")
@@ -212,6 +219,12 @@ public class BaseApiController {
                                 // cim_007 : GET LIST VAULT
                                 case "cim_007" ->
                                         utilitiesController.cim_007(data, branchId, getFirstRole(userRoles, roleAdmin));
+
+                                // cim_008 : GET LIST ENVELOPE BY CIF
+                                case "cim_008" -> utilitiesController.cim_008(data);
+
+                                // cim_009 : GET LIST ENVELOPE BY RELEASE
+                                case "cim_009" -> utilitiesController.cim_009(data);
 
                                 // cim_101 : ENVELOPE_CREATE
                                 case "cim_101" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
@@ -341,6 +354,137 @@ public class BaseApiController {
                                 // cim_306: reject stock cycle
                                 case "cim_306" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? stockCycleController.cim_306(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_401: borrow create
+                                case "cim_401" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                                ? borrowController.cim_401(data, branchId, unitCode, userId, userName)
+                                                : forbidden();
+
+                                // cim_402: borrow detail
+                                case "cim_402" -> borrowController.cim_402(data);
+
+                                // cim_403: borrow approve by ICD_Authorizer
+                                case "cim_403" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                                ? borrowController.cim_403(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_404: borrow reject by ICD_Authorizer
+                                case "cim_404" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                                ? borrowController.cim_404(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_405: borrow approve by CMD_Inputter
+                                case "cim_405" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                                ? borrowController.cim_405(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_406: borrow reject by CMD_Inputter
+                                case "cim_406" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                                ? borrowController.cim_406(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_407: borrow approve by CMD_Authorizer
+                                case "cim_407" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                                ? borrowController.cim_407(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_408: borrow reject by CMD_Authorizer
+                                case "cim_408" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                                ? borrowController.cim_408(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_409: borrow approve by CSD_Inputter
+                                case "cim_409" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                                ? borrowController.cim_409(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_410: borrow reject by CSD_Inputter
+                                case "cim_410" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                                ? borrowController.cim_410(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_411: borrow approve by CSD_Authorizer
+                                case "cim_411" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                                ? borrowController.cim_411(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_412: borrow reject by CSD_Authorizer
+                                case "cim_412" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                                ? borrowController.cim_412(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_413: borrow return by borrower
+                                case "cim_413" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                                ? borrowController.cim_413(data, branchId, unitCode, userId, userName)
+                                                : forbidden();
+
+                                // cim_414: borrow return by ICD_Authorizer
+                                case "cim_414" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                                ? borrowController.cim_414(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_501: release create
+                                case "cim_501" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                                ? releaseController.cim_501(data, branchId, unitCode, userId, userName)
+                                                : forbidden();
+
+                                // cim_502: release by user
+                                case "cim_502" -> releaseController.cim_502(data);
+
+                                // cim_503: release update
+                                case "cim_503" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                                ? releaseController.cim_503(data, branchId, unitCode, userId, userName)
+                                                : forbidden();
+
+                                // cim_504: release approve by ICD_Authorizer
+                                case "cim_504" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                                ? releaseController.cim_504(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_505: release reject by ICD_Authorizer
+                                case "cim_505" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                                ? releaseController.cim_505(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_506: release approve by CMD_Inputter
+                                case "cim_506" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                                ? releaseController.cim_506(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_507: release reject by CMD_Inputter
+                                case "cim_507" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                                ? releaseController.cim_507(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_508: release approve by CMD_Authorizer
+                                case "cim_508" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                                ? releaseController.cim_508(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_509: release reject by CMD_Authorizer
+                                case "cim_509" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                                ? releaseController.cim_509(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_510: release approve by CSD_Inputter
+                                case "cim_510" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                                ? releaseController.cim_510(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_511: release reject by CSD_Inputter
+                                case "cim_511" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                                ? releaseController.cim_511(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_512: release approve by CSD_Authorizer
+                                case "cim_512" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                                ? releaseController.cim_512(data, userId, userName)
+                                                : forbidden();
+
+                                // cim_513: release reject by CSD_Authorizer
+                                case "cim_513" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                                ? releaseController.cim_513(data, userId, userName)
                                                 : forbidden();
 
                                 default -> badRequest("The process are not matching");

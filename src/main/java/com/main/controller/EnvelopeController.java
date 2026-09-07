@@ -213,12 +213,14 @@ public class EnvelopeController {
             String type = data.path("type").asText();
             String status = data.path("status").asText();
 
-            List<Envelope> envelopes = envelopeService.getEnvelopPageList(page, size, search, status, roleName, type,
+            List<Map<String, Object>> envelopes = envelopeService.getEnvelopPageList(page, size, search, status,
+                    roleName, type,
                     branchId, unitCode, userId);
             int count = envelopeService.countEnvelopPageList(search, status, roleName, type,
                     branchId, unitCode, userId);
 
-            TemplateResponseWithPagination<List<Envelope>> response = buildPagedResponse(envelopes, count, page, size,
+            TemplateResponseWithPagination<List<Map<String, Object>>> response = buildPagedResponse(envelopes, count,
+                    page, size,
                     "Process executed successfully");
 
             return ok(response);
@@ -474,12 +476,12 @@ public class EnvelopeController {
             String status = data.path("status").asText();
             String type = data.path("type").asText();
 
-            List<Envelope> envelopes = envelopeService.getEnvelopeListMyRequests(page, size, search, roleName, type,
+            List<Map<String, Object>> envelopes = envelopeService.getEnvelopeListMyRequests(page, size, search, roleName, type,
                     status, branchId, unitCode, userId);
             int count = envelopeService.countEnvelopeListMyRequests(search, roleName, type,
                     status, branchId, unitCode, userId);
 
-            TemplateResponseWithPagination<List<Envelope>> response = buildPagedResponse(envelopes, count, page, size,
+            TemplateResponseWithPagination<List<Map<String, Object>>> response = buildPagedResponse(envelopes, count, page, size,
                     "Success");
             return ok(response);
         } catch (Exception e) {

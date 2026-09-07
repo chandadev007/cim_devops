@@ -656,7 +656,8 @@ public class EnvelopeRepository {
         }, search, search);
     }
 
-    public List<Envelope> getEnvelopPageList(int page, int size, String search, String status, String roleName,
+    public List<Map<String, Object>> getEnvelopPageList(int page, int size, String search, String status,
+            String roleName,
             String type,
             String branchId, String unitCode, String userId) {
 
@@ -682,49 +683,144 @@ public class EnvelopeRepository {
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND T.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
                 "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10)))\r\n" + //
-                "     GROUP BY T.ENV_ID)\r\n" + //
+                "     GROUP BY T.ENV_ID),\r\n" + //
+                "  BORROW_LIST AS\r\n" + //
+                "    (SELECT 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
+                "            MAX(C.BORROWER_NAME) AS BORROW_NAME,\r\n" + //
+                "            MAX(C.BORROWER_CIF) AS BORROWER_CIF,\r\n" + //
+                "            MAX(C.PURPOSE) AS PURPOSE,\r\n" + //
+                "            MAX(C.DEPARTMENT) AS DEPARTMENT,\r\n" + //
+                "            TO_CHAR(MAX(C.EX_RETURN_DATE), 'YYYY-MM-DD') AS EX_RETURN_DATE,\r\n" + //
+                "            MAX(C.STATUS) AS STATUS,\r\n" + //
+                "            MAX(D.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
+                "     WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
+                "           AND C.STATUS IN (10)\r\n" + //
+                "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND C.UNIT_CODE = ? AND (D.USER_ID = ? AND D.STATUS = 1))\r\n"
+                + //
+                "                OR (? = 'ICD_Authorizer' AND C.UNIT_CODE = ?)\r\n" + //
+                "                OR (? = 'CMD_Inputter' AND ((D.USER_ID = ? AND D.STATUS IN (4, 5)) AND C.STATUS >=4 ))\r\n"
+                + //
+                "                OR (? = 'CMD_Authorizer' AND C.STATUS >= 6)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND C.BRANCH_ID = ? AND ((D.USER_ID = ? AND D.STATUS IN (8, 9)) AND C.STATUS >= 8))\r\n"
+                + //
+                "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS >= 10))\r\n" + //
+                "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND C.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
+                "                OR (UPPER(?) = 'REJECTED' AND C.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10)))\r\n" + //
+                "     GROUP BY C.BORROW_ID), \r\n" + //
+                "  RELEASE_LIST AS\r\n" + //
+                "    (SELECT 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
+                "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE, \r\n" + //
+                "            MAX(E.REASON) AS REASON,\r\n" + //
+                "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
+                "            MAX(E.STATUS) AS STATUS,\r\n" + //
+                "            TO_CHAR(MIN(F.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(F.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY F.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
+                "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
+                "           AND E.STATUS IN (10)\r\n" + //
+                "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND E.UNIT_CODE = ? AND (F.USER_ID = ? AND F.STATUS = 1))\r\n"
+                + //
+                "                OR (? = 'ICD_Authorizer' AND E.UNIT_CODE = ?)\r\n" + //
+                "                OR (? = 'CMD_Inputter' AND ((F.USER_ID = ? AND F.STATUS IN (4, 5)) AND E.STATUS >=4 ))\r\n"
+                + //
+                "                OR (? = 'CMD_Authorizer' AND E.STATUS >= 6)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND E.BRANCH_ID = ? AND ((F.USER_ID = ? AND F.STATUS IN (8, 9)) AND E.STATUS >= 8))\r\n"
+                + //
+                "                OR (? = 'CSD_Authorizer' AND E.BRANCH_ID = ? AND E.STATUS >= 10))\r\n" + //
+                "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND E.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
+                "                OR (UPPER(?) = 'REJECTED' AND E.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND E.STATUS IN (10)))\r\n" + //
+                "     GROUP BY E.RELEASE_ID)\r\n" + //
                 "SELECT Z.* FROM(\r\n" + //
-                "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
+                "  SELECT EL.ENV_TYPE, TO_CHAR(EL.ENV_ID) AS ENV_ID, EL.ENV_NO, TO_CHAR(EL.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
+                + //
+                "         EL.CUSTOMER_CIF, EL.CUSTOMER_NAME, TO_CHAR(EL.BOX_ID) AS BOX_ID,\r\n" + //
+                "         (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = EL.BOX_ID) AS BOX_NO,\r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         EL.STATUS, EL.DATE_TIME\r\n" + //
+                "  FROM  ENVELOPE_LIST EL\r\n" + //
+                "  UNION\r\n" + //
+                "  SELECT BL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
+                "         TO_CHAR(BL.BORROW_ID) AS BORROW_ID, TO_CHAR(BL.BORROW_NAME) AS BORROW_NAME,\r\n" + //
+                "         TO_CHAR(BL.BORROWER_CIF) AS BORROWER_CIF, TO_CHAR(BL.PURPOSE) AS PURPOSE, TO_CHAR(BL.DEPARTMENT) AS DEPARTMENT,\r\n"
+                + //
+                "         TO_CHAR(BL.EX_RETURN_DATE) AS EX_RETURN_DATE, \r\n" + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         BL.STATUS, BL.DATE_TIME\r\n" + //
+                "  FROM BORROW_LIST BL \r\n" + //
+                "  UNION \r\n" + //
+                "  SELECT RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
+                "         RL.CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO, \r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                + //
+                "         TO_CHAR(RL.RELEASE_ID) AS RELEASE_ID, RL.RELEASE_DATE, TO_CHAR(RL.REASON) AS REASON, \r\n" + //
+                "         RL.STATUS, \r\n" + //
+                "         RL.DATE_TIME\r\n" + //
+                "  FROM RELEASE_LIST RL \r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
-                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))\r\n" + //
-                "      \r\n" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.BORROWER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.BORROW_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (LOWER(Z.REASON) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?))\r\n" + //
                 "ORDER BY Z.DATE_TIME DESC\r\n" + //
                 "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY ";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
-            Envelope envelope = new Envelope();
+            Map<String, Object> envelope = new HashMap<>();
 
-            envelope.setId(rs.getString("ENV_ID"));
-            envelope.setEnvNo(rs.getString("ENV_NO"));
-            envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
-            envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
-            envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
-            envelope.setBoxId(rs.getString("BOX_ID"));
-            envelope.setStatus(rs.getString("STATUS"));
-            envelope.setType(rs.getString("ENV_TYPE"));
+            envelope.put("type", rs.getString("ENV_TYPE"));
+            // envelope
+            envelope.put("id", rs.getString("ENV_ID"));
+            envelope.put("envNo", rs.getString("ENV_NO"));
+            envelope.put("receiptSheet", rs.getString("RECEIPT_SHEET"));
+            envelope.put("customerCif", rs.getString("CUSTOMER_CIF"));
+            envelope.put("customerName", rs.getString("CUSTOMER_NAME"));
+            // borrow
+            envelope.put("boxId", rs.getString("BOX_ID"));
+            envelope.put("boxNo", rs.getString("BOX_NO"));
+            envelope.put("borrowId", rs.getString("BORROW_ID"));
+            envelope.put("borrowerCif", rs.getString("BORROWER_CIF"));
+            envelope.put("borrowName", rs.getString("BORROW_NAME"));
+            envelope.put("purpose", rs.getString("PURPOSE"));
+            envelope.put("department", rs.getString("DEPARTMENT"));
+            envelope.put("exReturnDate", rs.getString("EX_RETURN_DATE"));
+            // release
+            envelope.put("releaseId", rs.getString("RELEASE_ID"));
+            envelope.put("releaseDate", rs.getString("RELEASE_DATE"));
+            envelope.put("reason", rs.getString("REASON"));
+            envelope.put("status", rs.getString("STATUS"));
 
             return envelope;
         }, roleName, roleName, unitCode, userId, roleName, unitCode, roleName, userId, roleName, roleName,
-                branchId, userId, roleName, branchId, status, status, status, status, search, search, search, search,
-                search, type, type, offSet, size);
+                branchId, userId, roleName, branchId, status, status, status, status, roleName, roleName, unitCode,
+                userId, roleName, unitCode, roleName, userId, roleName, roleName, branchId, userId, roleName, branchId,
+                status, status, status, status, roleName, roleName, unitCode, userId, roleName, unitCode, roleName,
+                userId, roleName, roleName, branchId, userId, roleName, branchId, status, status, status, status,
+                search, search, search, search, search, search, search, search, type, type, offSet, size);
     }
 
     public int countEnvelopPageList(String search, String status, String roleName, String type, String branchId,
             String unitCode, String userId) {
         String sql = "WITH ENVELOPE_LIST AS\r\n" + //
-                "    (SELECT 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET, \r\n"
+                "    (SELECT 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
                 + //
                 "            MAX(T.CUSTOMER_CIF) AS CUSTOMER_CIF, MAX(T.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
                 "            MAX(T.BOX_ID) AS BOX_ID,\r\n" + //
-                "            MAX(T.STATUS) AS STATUS, \r\n" + //
+                "            MAX(T.STATUS) AS STATUS,\r\n" + //
                 "            MAX(V.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_ENVELOPE T LEFT JOIN CIM_USER_LOG V ON T.ENV_ID = V.TABLE_ID\r\n" + //
-                "     WHERE V.TABLE_NAME = 'CIM_ENVELOPE' \r\n" + //
+                "     WHERE V.TABLE_NAME = 'CIM_ENVELOPE'\r\n" + //
                 "           AND T.STATUS IN (10)\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND T.UNIT_ACRONYM = ? AND (V.USER_ID = ? AND V.STATUS = 1))\r\n"
                 + //
@@ -733,33 +829,118 @@ public class EnvelopeRepository {
                 "                OR (? = 'CMD_Authorizer')\r\n" + //
                 "                OR (? = 'CSD_Inputter' AND T.BRANCH_ID = ? AND (V.USER_ID = ? AND V.STATUS IN (8, 9)))\r\n"
                 + //
-                "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ?))              \r\n" + //
+                "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ?))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND T.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
                 "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10)))\r\n" + //
-                "     GROUP BY T.ENV_ID)\r\n" + //
-                "SELECT COUNT(*) AS COUNT_VALUE FROM(              \r\n" + //
-                "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
+                "     GROUP BY T.ENV_ID),\r\n" + //
+                "  BORROW_LIST AS\r\n" + //
+                "    (SELECT 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
+                "            MAX(C.BORROWER_NAME) AS BORROW_NAME,\r\n" + //
+                "            MAX(C.BORROWER_CIF) AS BORROWER_CIF,\r\n" + //
+                "            MAX(C.PURPOSE) AS PURPOSE, \r\n" + //
+                "            MAX(C.DEPARTMENT) AS DEPARTMENT, \r\n" + //
+                "            TO_CHAR(MAX(C.EX_RETURN_DATE), 'YYYY-MM-DD') AS EX_RETURN_DATE,\r\n" + //
+                "            MAX(C.STATUS) AS STATUS,\r\n" + //
+                "            MAX(D.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
+                "     WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
+                "           AND C.STATUS IN (10)\r\n" + //
+                "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND C.UNIT_CODE = ? AND (D.USER_ID = ? AND D.STATUS = 1))\r\n"
+                + //
+                "                OR (? = 'ICD_Authorizer' AND C.UNIT_CODE = ?)\r\n" + //
+                "                OR (? = 'CMD_Inputter' AND ((D.USER_ID = ? AND D.STATUS IN (4, 5)) AND C.STATUS >=4 ))\r\n"
+                + //
+                "                OR (? = 'CMD_Authorizer' AND C.STATUS >= 6)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND C.BRANCH_ID = ? AND ((D.USER_ID = ? AND D.STATUS IN (8, 9)) AND C.STATUS >= 8))\r\n"
+                + //
+                "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS >= 10))\r\n" + //
+                "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND C.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
+                "                OR (UPPER(?) = 'REJECTED' AND C.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10)))\r\n" + //
+                "     GROUP BY C.BORROW_ID), \r\n" + //
+                "  RELEASE_LIST AS\r\n" + //
+                "    (SELECT 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
+                "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE,\r\n" + //
+                "            MAX(E.REASON) AS REASON,\r\n" + //
+                "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
+                "            MAX(E.STATUS) AS STATUS,\r\n" + //
+                "            TO_CHAR(MIN(F.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(F.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY F.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
+                "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
+                "           AND E.STATUS IN (10)\r\n" + //
+                "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND E.UNIT_CODE = ? AND (F.USER_ID = ? AND F.STATUS = 1))\r\n"
+                + //
+                "                OR (? = 'ICD_Authorizer' AND E.UNIT_CODE = ?)\r\n" + //
+                "                OR (? = 'CMD_Inputter' AND ((F.USER_ID = ? AND F.STATUS IN (4, 5)) AND E.STATUS >=4 ))\r\n"
+                + //
+                "                OR (? = 'CMD_Authorizer' AND E.STATUS >= 6)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND E.BRANCH_ID = ? AND ((F.USER_ID = ? AND F.STATUS IN (8, 9)) AND E.STATUS >= 8))\r\n"
+                + //
+                "                OR (? = 'CSD_Authorizer' AND E.BRANCH_ID = ? AND E.STATUS >= 10))\r\n" + //
+                "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND E.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
+                "                OR (UPPER(?) = 'REJECTED' AND E.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND E.STATUS IN (10)))\r\n" + //
+                "     GROUP BY E.RELEASE_ID) \r\n" + //
+                "   \r\n" + //
+                "SELECT COUNT(*) AS COUNT_VALUE FROM(\r\n" + //
+                "  SELECT EL.ENV_TYPE, TO_CHAR(EL.ENV_ID) AS ENV_ID, EL.ENV_NO, TO_CHAR(EL.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
+                + //
+                "         EL.CUSTOMER_CIF, EL.CUSTOMER_NAME, TO_CHAR(EL.BOX_ID) AS BOX_ID,\r\n" + //
+                "         (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = EL.BOX_ID) AS BOX_NO,\r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE,\r\n"
+                + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON,\r\n" + //
+                "         EL.STATUS, EL.DATE_TIME\r\n" + //
+                "  FROM  ENVELOPE_LIST EL\r\n" + //
+                "  UNION\r\n" + //
+                "  SELECT BL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
+                "         TO_CHAR(BL.BORROW_ID) AS BORROW_ID, TO_CHAR(BL.BORROW_NAME) AS BORROW_NAME,\r\n" + //
+                "         TO_CHAR(BL.BORROWER_CIF) AS BORROWER_CIF, TO_CHAR(BL.PURPOSE) AS PURPOSE, TO_CHAR(BL.DEPARTMENT) AS DEPARTMENT,\r\n"
+                + //
+                "         TO_CHAR(BL.EX_RETURN_DATE) AS EX_RETURN_DATE,\r\n" + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON,\r\n" + //
+                "         BL.STATUS, BL.DATE_TIME\r\n" + //
+                "  FROM BORROW_LIST BL\r\n" + //
+                "  UNION\r\n" + //
+                "  SELECT RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "         RL.CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE,\r\n"
+                + //
+                "         TO_CHAR(RL.RELEASE_ID) AS RELEASE_ID, RL.RELEASE_DATE, TO_CHAR(RL.REASON) AS REASON,\r\n" + //
+                "         RL.STATUS,\r\n" + //
+                "         RL.DATE_TIME\r\n" + //
+                "  FROM RELEASE_LIST RL \r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
-                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?))                                      \r\n" + //
-                "ORDER BY Z.DATE_TIME DESC";
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.BORROWER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.BORROW_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (LOWER(Z.REASON) LIKE '%' || LOWER(?) || '%')))\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?)) ";
 
         return jdbcTemplate.queryForObject(sql, Integer.class, roleName, roleName, unitCode, userId, roleName, unitCode,
                 roleName, userId, roleName, roleName, branchId, userId, roleName, branchId, status, status, status,
-                status, search, search, search, search, search, type, type);
+                status, roleName, roleName, unitCode, userId, roleName, unitCode, roleName, userId, roleName, roleName,
+                branchId, userId, roleName, branchId, status, status, status, status, roleName, roleName, unitCode,
+                userId, roleName, unitCode, roleName, userId, roleName, roleName, branchId, userId, roleName, branchId,
+                status, status, status, status, search, search, search, search, search, search, search, search, type,
+                type);
     }
 
-    public List<Envelope> getEnvelopeListMyRequests(int page, int size, String search, String roleName, String type,
+    public List<Map<String, Object>> getEnvelopeListMyRequests(int page, int size, String search, String roleName,
+            String type,
             String status, String branchId, String unitCode, String userId) {
 
         int offSet = (page - 1) * size;
-        String sql = "\r\n" + //
-                "WITH ENVELOPE_LIST AS\r\n" + //
+        String sql = "WITH \r\n" + //
+                "  ENVELOPE_LIST AS\r\n" + //
                 "    (SELECT 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
                 + //
                 "            MAX(T.CUSTOMER_CIF) AS CUSTOMER_CIF, MAX(T.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
@@ -783,39 +964,137 @@ public class EnvelopeRepository {
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND T.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
                 "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10)))\r\n" + //
-                "     GROUP BY T.ENV_ID)\r\n" + //
+                "     GROUP BY T.ENV_ID),\r\n" + //
+                "  BORROW_LIST AS\r\n" + //
+                "    (SELECT 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
+                "            MAX(C.BORROWER_NAME) AS BORROW_NAME,\r\n" + //
+                "            MAX(C.BORROWER_CIF) AS BORROWER_CIF,\r\n" + //
+                "            MAX(C.PURPOSE) AS PURPOSE,\r\n" + //
+                "            MAX(C.DEPARTMENT) AS DEPARTMENT,\r\n" + //
+                "            TO_CHAR(MAX(C.EX_RETURN_DATE), 'YYYY-MM-DD') AS EX_RETURN_DATE,\r\n" + //
+                "            MAX(C.STATUS) AS STATUS,\r\n" + //
+                "            TO_CHAR(MIN(D.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(D.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY D.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(D.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
+                "     WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
+                "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND C.UNIT_CODE = ? AND (D.USER_ID = ? AND D.STATUS = 1))\r\n"
+                + //
+                "                OR (? = 'ICD_Authorizer' AND C.UNIT_CODE = ?)\r\n" + //
+                "                OR (? = 'CMD_Inputter' AND ((D.USER_ID = ? AND D.STATUS IN (4, 5)) AND C.STATUS >=4 ))\r\n"
+                + //
+                "                OR (? = 'CMD_Authorizer' AND C.STATUS >= 6)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND C.BRANCH_ID = ? AND ((D.USER_ID = ? AND D.STATUS IN (8, 9)) AND C.STATUS >= 8))\r\n"
+                + //
+                "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS >= 10))\r\n" + //
+                "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND C.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
+                "                OR (UPPER(?) = 'REJECTED' AND C.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10)))\r\n" + //
+                "     GROUP BY C.BORROW_ID), \r\n" + //
+                "  RELEASE_LIST AS\r\n" + //
+                "    (SELECT 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
+                "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE, \r\n" + //
+                "            MAX(E.REASON) AS REASON,\r\n" + //
+                "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
+                "            MAX(E.STATUS) AS STATUS,\r\n" + //
+                "            TO_CHAR(MIN(F.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(F.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY F.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
+                "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
+                "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND E.UNIT_CODE = ? AND (F.USER_ID = ? AND F.STATUS = 1))\r\n"
+                + //
+                "                OR (? = 'ICD_Authorizer' AND E.UNIT_CODE = ?)\r\n" + //
+                "                OR (? = 'CMD_Inputter' AND ((F.USER_ID = ? AND F.STATUS IN (4, 5)) AND E.STATUS >=4 ))\r\n"
+                + //
+                "                OR (? = 'CMD_Authorizer' AND E.STATUS >= 6)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND E.BRANCH_ID = ? AND ((F.USER_ID = ? AND F.STATUS IN (8, 9)) AND E.STATUS >= 8))\r\n"
+                + //
+                "                OR (? = 'CSD_Authorizer' AND E.BRANCH_ID = ? AND E.STATUS >= 10))\r\n" + //
+                "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND E.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
+                "                OR (UPPER(?) = 'REJECTED' AND E.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND E.STATUS IN (10)))\r\n" + //
+                "     GROUP BY E.RELEASE_ID)\r\n" + //
                 "SELECT * FROM(\r\n" + //
-                "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
+                "  SELECT EL.ENV_TYPE, TO_CHAR(EL.ENV_ID) AS ENV_ID, EL.ENV_NO, TO_CHAR(EL.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
+                + //
+                "         EL.CUSTOMER_CIF, EL.CUSTOMER_NAME, TO_CHAR(EL.BOX_ID) AS BOX_ID,\r\n" + //
+                "         (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = EL.BOX_ID) AS BOX_NO,\r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         EL.STATUS,\r\n" + //
+                "         EL.SUBMITTED_DATE, EL.USER_NAME, EL.DATE_TIME\r\n" + //
+                "  FROM  ENVELOPE_LIST EL\r\n" + //
+                "  UNION\r\n" + //
+                "  SELECT BL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
+                "         TO_CHAR(BL.BORROW_ID) AS BORROW_ID, TO_CHAR(BL.BORROW_NAME) AS BORROW_NAME,\r\n" + //
+                "         TO_CHAR(BL.BORROWER_CIF) AS BORROWER_CIF, TO_CHAR(BL.PURPOSE) AS PURPOSE, TO_CHAR(BL.DEPARTMENT) AS DEPARTMENT,\r\n"
+                + //
+                "         TO_CHAR(BL.EX_RETURN_DATE) AS EX_RETURN_DATE, \r\n" + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         BL.STATUS,\r\n" + //
+                "         BL.SUBMITTED_DATE, BL.USER_NAME, BL.DATE_TIME\r\n" + //
+                "  FROM BORROW_LIST BL \r\n" + //
+                "  UNION \r\n" + //
+                "  SELECT RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
+                "         RL.CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO, \r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                + //
+                "         TO_CHAR(RL.RELEASE_ID) AS RELEASE_ID, RL.RELEASE_DATE, TO_CHAR(RL.REASON) AS REASON, \r\n" + //
+                "         RL.STATUS, \r\n" + //
+                "         RL.SUBMITTED_DATE, RL.USER_NAME, RL.DATE_TIME\r\n" + //
+                "  FROM RELEASE_LIST RL\r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
-                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))\r\n" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.BORROWER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.BORROW_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (LOWER(Z.REASON) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?))\r\n" + //
                 "ORDER BY Z.DATE_TIME DESC\r\n" + //
-                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY ";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
-            Envelope envelope = new Envelope();
+            Map<String, Object> envelope = new HashMap<>();
 
-            envelope.setId(rs.getString("ENV_ID"));
-            envelope.setEnvNo(rs.getString("ENV_NO"));
-            envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
-            envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
-            envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
-            envelope.setBoxId(rs.getString("BOX_ID"));
-            envelope.setStatus(rs.getString("STATUS"));
-            envelope.setType(rs.getString("ENV_TYPE"));
+            envelope.put("type", rs.getString("ENV_TYPE"));
+            // envelope
+            envelope.put("id", rs.getString("ENV_ID"));
+            envelope.put("envNo", rs.getString("ENV_NO"));
+            envelope.put("receiptSheet", rs.getString("RECEIPT_SHEET"));
+            envelope.put("customerCif", rs.getString("CUSTOMER_CIF"));
+            envelope.put("customerName", rs.getString("CUSTOMER_NAME"));
+            envelope.put("boxId", rs.getString("BOX_ID"));
+            envelope.put("boxNo", rs.getString("BOX_NO"));
+            // borrow
+            envelope.put("borrowId", rs.getString("BORROW_ID"));
+            envelope.put("borrowName", rs.getString("BORROW_NAME"));
+            envelope.put("purpose", rs.getString("PURPOSE"));
+            envelope.put("department", rs.getString("DEPARTMENT"));
+            envelope.put("exReturnDate", rs.getString("EX_RETURN_DATE"));
+            // release
+            envelope.put("releaseId", rs.getString("RELEASE_ID"));
+            envelope.put("releaseDate", rs.getString("RELEASE_DATE"));
+            envelope.put("reason", rs.getString("REASON"));
 
-            envelope.setSubmittedDate(rs.getString("SUBMITTED_DATE"));
-            envelope.setActionBy(rs.getString("USER_NAME"));
-            envelope.setActionDate(rs.getString("DATE_TIME"));
+            envelope.put("status", rs.getString("STATUS"));
+            envelope.put("submittedDate", rs.getString("SUBMITTED_DATE"));
+            envelope.put("actionBy", rs.getString("USER_NAME"));
 
             return envelope;
         }, roleName, roleName, unitCode, userId, roleName, unitCode, roleName, userId, roleName, roleName,
-                branchId, userId, roleName, branchId, status, status, status, status, search, search, search,
-                search, search, type, type, offSet, size);
+                branchId, userId, roleName, branchId, status, status, status, status, roleName, roleName, unitCode,
+                userId, roleName, unitCode, roleName, userId, roleName, roleName, branchId, userId, roleName,
+                branchId, status, status, status, status, roleName, roleName, unitCode,
+                userId, roleName, unitCode, roleName, userId, roleName, roleName, branchId, userId, roleName,
+                branchId, status, status, status, status, search, search, search, search, search, search, search,
+                search,
+                type, type, offSet, size);
     }
 
     public int countEnvelopeListMyRequests(String search, String roleName, String type,
@@ -843,21 +1122,102 @@ public class EnvelopeRepository {
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND T.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
                 "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10)))\r\n" + //
-                "     GROUP BY T.ENV_ID)\r\n" + //
+                "     GROUP BY T.ENV_ID),\r\n" + //
+                "  BORROW_LIST AS\r\n" + //
+                "    (SELECT 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
+                "            MAX(C.BORROWER_NAME) AS BORROW_NAME,\r\n" + //
+                "            MAX(C.BORROWER_CIF) AS BORROWER_CIF,\r\n" + //
+                "            MAX(C.DEPARTMENT) AS DEPARTMENT, \r\n" + //
+                "            MAX(C.PURPOSE) AS PURPOSE,\r\n" + //
+                "            TO_CHAR(MAX(C.EX_RETURN_DATE), 'YYYY-MM-DD') AS EX_RETURN_DATE,\r\n" + //
+                "            MAX(C.STATUS) AS STATUS,\r\n" + //
+                "            MAX(D.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
+                "     WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
+                "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND C.UNIT_CODE = ? AND (D.USER_ID = ? AND D.STATUS = 1))\r\n"
+                + //
+                "                OR (? = 'ICD_Authorizer' AND C.UNIT_CODE = ?)\r\n" + //
+                "                OR (? = 'CMD_Inputter' AND ((D.USER_ID = ? AND D.STATUS IN (4, 5)) AND C.STATUS >=4 ))\r\n"
+                + //
+                "                OR (? = 'CMD_Authorizer' AND C.STATUS >= 6)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND C.BRANCH_ID = ? AND ((D.USER_ID = ? AND D.STATUS IN (8, 9)) AND C.STATUS >= 8))\r\n"
+                + //
+                "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS >= 10))\r\n" + //
+                "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND C.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
+                "                OR (UPPER(?) = 'REJECTED' AND C.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10)))\r\n" + //
+                "     GROUP BY C.BORROW_ID),\r\n" + //
+                "  RELEASE_LIST AS\r\n" + //
+                "    (SELECT 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
+                "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE,\r\n" + //
+                "            MAX(E.REASON) AS REASON,\r\n" + //
+                "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
+                "            MAX(E.STATUS) AS STATUS,\r\n" + //
+                "            TO_CHAR(MIN(F.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
+                "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
+                "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND E.UNIT_CODE = ? AND (F.USER_ID = ? AND F.STATUS = 1))\r\n"
+                + //
+                "                OR (? = 'ICD_Authorizer' AND E.UNIT_CODE = ?)\r\n" + //
+                "                OR (? = 'CMD_Inputter' AND ((F.USER_ID = ? AND F.STATUS IN (4, 5)) AND E.STATUS >=4 ))\r\n"
+                + //
+                "                OR (? = 'CMD_Authorizer' AND E.STATUS >= 6)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND E.BRANCH_ID = ? AND ((F.USER_ID = ? AND F.STATUS IN (8, 9)) AND E.STATUS >= 8))\r\n"
+                + //
+                "                OR (? = 'CSD_Authorizer' AND E.BRANCH_ID = ? AND E.STATUS >= 10))\r\n" + //
+                "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND E.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
+                "                OR (UPPER(?) = 'REJECTED' AND E.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND E.STATUS IN (10)))\r\n" + //
+                "     GROUP BY E.RELEASE_ID)\r\n" + //
                 "SELECT COUNT(*) AS COUNT_VALUE FROM(\r\n" + //
-                "  SELECT * FROM  ENVELOPE_LIST\r\n" + //
+                "  SELECT EL.ENV_TYPE, TO_CHAR(EL.ENV_ID) AS ENV_ID, EL.ENV_NO, TO_CHAR(EL.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
+                + //
+                "         EL.CUSTOMER_CIF, EL.CUSTOMER_NAME, TO_CHAR(EL.BOX_ID) AS BOX_ID,\r\n" + //
+                "         (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = EL.BOX_ID) AS BOX_NO,\r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE,\r\n"
+                + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON,\r\n" + //
+                "         EL.STATUS, EL.DATE_TIME\r\n" + //
+                "  FROM  ENVELOPE_LIST EL\r\n" + //
+                "  UNION\r\n" + //
+                "  SELECT BL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
+                "         TO_CHAR(BL.BORROW_ID) AS BORROW_ID, TO_CHAR(BL.BORROW_NAME) AS BORROW_NAME,\r\n" + //
+                "         TO_CHAR(BL.BORROWER_CIF) AS BORROWER_CIF, TO_CHAR(BL.PURPOSE) AS PURPOSE, TO_CHAR(BL.DEPARTMENT) AS DEPARTMENT,\r\n"
+                + //
+                "         TO_CHAR(BL.EX_RETURN_DATE) AS EX_RETURN_DATE,\r\n" + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON,\r\n" + //
+                "         BL.STATUS, BL.DATE_TIME\r\n" + //
+                "  FROM BORROW_LIST BL\r\n" + //
+                "  UNION\r\n" + //
+                "  SELECT RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "         RL.CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE,\r\n"
+                + //
+                "         TO_CHAR(RL.RELEASE_ID) AS RELEASE_ID, RL.RELEASE_DATE, TO_CHAR(RL.REASON) AS REASON,\r\n" + //
+                "         RL.STATUS, RL.DATE_TIME\r\n" + //
+                "  FROM RELEASE_LIST RL\r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
-                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.BORROWER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.BORROW_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (LOWER(Z.REASON) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?)) ";
 
         return jdbcTemplate.queryForObject(sql, Integer.class,
                 roleName, roleName, unitCode, userId, roleName, unitCode, roleName, userId, roleName, roleName,
-                branchId, userId, roleName, branchId, status, status, status, status, search, search, search,
-                search, search, type, type);
+                branchId, userId, roleName, branchId, status, status, status, status, roleName, roleName, unitCode,
+                userId, roleName, unitCode, roleName, userId, roleName, roleName, branchId, userId, roleName,
+                branchId, status, status, status, status, roleName, roleName, unitCode,
+                userId, roleName, unitCode, roleName, userId, roleName, roleName, branchId, userId, roleName,
+                branchId, status, status, status, status, search, search, search, search, search, search, search,
+                search, type,
+                type);
     }
 
     public List<Map<String, Object>> getApprovalEnvelope(int page, int size, String search, String type,
@@ -868,7 +1228,7 @@ public class EnvelopeRepository {
         int offSet = (page - 1) * size;
         String sql = "WITH \r\n" + //
                 "  ENVELOPE_LIST AS\r\n" + //
-                "    (SELECT 'Envelope' AS APPROVAL_TYPE, 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, \r\n"
+                "    (SELECT 'Envelope' AS APPROVAL_TYPE, 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO,\r\n"
                 + //
                 "            MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n" + //
                 "            MAX(T.CUSTOMER_CIF) AS CUSTOMER_CIF, MAX(T.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
@@ -885,43 +1245,113 @@ public class EnvelopeRepository {
                 "                OR (? = 'CMD_Authorizer' AND T.STATUS = 4)\r\n" + //
                 "                OR (? = 'CSD_Inputter' AND T.BRANCH_ID = ? AND T.STATUS = 6)\r\n" + //
                 "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ? AND T.STATUS = 8))\r\n" + //
-                "     GROUP BY T.ENV_ID), \r\n" + //
-                "     \r\n" + //
-                "  CYCLE_LIST AS \r\n" + //
-                "    (SELECT 'Cycle' AS APPROVAL_TYPE, A.CYCLE_ID, MAX(A.CYCLE_NO) AS CYCLE_NO, MAX(A.DESCRIPTION) AS DESCRIPTION, \r\n"
+                "     GROUP BY T.ENV_ID),\r\n" + //
+                "  CYCLE_LIST AS\r\n" + //
+                "    (SELECT 'Cycle' AS APPROVAL_TYPE, A.CYCLE_ID, MAX(A.CYCLE_NO) AS CYCLE_NO, MAX(A.DESCRIPTION) AS DESCRIPTION,\r\n"
                 + //
-                "            TO_CHAR(MAX(A.START_DATE), 'YYYY-MM-DD') AS START_DATE, \r\n" + //
-                "            TO_CHAR(MAX(A.END_DATE), 'YYYY-MM-DD') AS END_DATE, \r\n" + //
-                "            MAX(A.STATUS) AS STATUS, \r\n" + //
+                "            TO_CHAR(MAX(A.START_DATE), 'YYYY-MM-DD') AS START_DATE,\r\n" + //
+                "            TO_CHAR(MAX(A.END_DATE), 'YYYY-MM-DD') AS END_DATE,\r\n" + //
+                "            MAX(A.STATUS) AS STATUS,\r\n" + //
                 "            TO_CHAR(MIN(B.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
                 "            MAX(B.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY B.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(B.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_CYCLE A LEFT JOIN CIM_USER_LOG B ON A.CYCLE_ID = B.TABLE_ID\r\n" + //
-                "     WHERE B.TABLE_NAME = 'CIM_CYCLE' \r\n" + //
+                "     WHERE B.TABLE_NAME = 'CIM_CYCLE'\r\n" + //
                 "           AND A.STATUS = 2\r\n" + //
                 "           AND ((? = 'Admin') OR (? IN ('CSD_Authorizer', 'RMD_Authorizer')))\r\n" + //
-                "     GROUP BY A.CYCLE_ID)      \r\n" + //
-                "SELECT Z.* FROM(\r\n" + //
-                "  SELECT X.APPROVAL_TYPE, X.ENV_TYPE, TO_CHAR(X.ENV_ID) AS ENV_ID, X.ENV_NO, TO_CHAR(X.RECEIPT_SHEET) AS RECEIPT_SHEET, \r\n"
+                "     GROUP BY A.CYCLE_ID),\r\n" + //
+                "  BORROW_LIST AS\r\n" + //
+                "    (SELECT 'Borrow' AS APPROVAL_TYPE, 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
+                "            MAX(C.BORROWER_NAME) AS BORROW_NAME,\r\n" + //
+                "            MAX(C.BORROWER_CIF) AS BORROWER_CIF,\r\n" + //
+                "            MAX(C.PURPOSE) AS PURPOSE,\r\n" + //
+                "            MAX(C.DEPARTMENT) AS DEPARTMENT,\r\n" + //
+                "            MAX(C.STATUS) AS STATUS,\r\n" + //
+                "            TO_CHAR(MAX(C.EX_RETURN_DATE), 'YYYY-MM-DD') AS EX_RETURN_DATE,\r\n" + //
+                "            TO_CHAR(MIN(D.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(D.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY D.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(D.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
+                "     WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
+                "           AND ((? = 'Admin' AND C.STATUS IN (1, 2, 4, 6, 8)) OR (? = 'ICD_Authorizer' AND C.UNIT_CODE = ? AND C.STATUS = 1)\r\n"
                 + //
-                "         X.CUSTOMER_CIF, X.CUSTOMER_NAME, TO_CHAR(X.BOX_ID) AS BOX_ID, \r\n" + //
-                "         '' AS CYCLE_ID, '' AS CYCLE_NO, '' AS DESCRIPTION, \r\n" + //
-                "         X.STATUS, \r\n" + //
+                "                OR (? = 'CMD_Inputter' AND C.STATUS = 2)\r\n" + //
+                "                OR (? = 'CMD_Authorizer' AND C.STATUS = 4)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND C.BRANCH_ID = ? AND C.STATUS = 6)\r\n" + //
+                "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS = 8))\r\n" + //
+                "     GROUP BY C.BORROW_ID), \r\n" + //
+                "  RELEASE_LIST AS\r\n" + //
+                "    (SELECT 'Release' AS APPROVAL_TYPE, 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
+                "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE, \r\n" + //
+                "            MAX(E.REASON) AS REASON,\r\n" + //
+                "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
+                "            MAX(E.STATUS) AS STATUS,\r\n" + //
+                "            TO_CHAR(MIN(F.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(F.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY F.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
+                "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
+                "           AND ((? = 'Admin' AND E.STATUS IN (1, 2, 4, 6, 8)) OR (? = 'ICD_Authorizer' AND E.UNIT_CODE = ? AND E.STATUS = 1)\r\n"
+                + //
+                "                OR (? = 'CMD_Inputter' AND E.STATUS = 2)\r\n" + //
+                "                OR (? = 'CMD_Authorizer' AND E.STATUS = 4)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND E.BRANCH_ID = ? AND E.STATUS = 6)\r\n" + //
+                "                OR (? = 'CSD_Authorizer' AND E.BRANCH_ID = ? AND E.STATUS = 8))\r\n" + //
+                "     GROUP BY E.RELEASE_ID)\r\n" + //
+                "\r\n" + //
+                "SELECT Z.* FROM(\r\n" + //
+                "  SELECT X.APPROVAL_TYPE, X.ENV_TYPE, TO_CHAR(X.ENV_ID) AS ENV_ID, X.ENV_NO, TO_CHAR(X.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
+                + //
+                "         X.CUSTOMER_CIF, X.CUSTOMER_NAME, TO_CHAR(X.BOX_ID) AS BOX_ID,\r\n" + //
+                "         (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = X.BOX_ID) AS BOX_NO,\r\n" + //
+                "         '' AS CYCLE_ID, '' AS CYCLE_NO, '' AS DESCRIPTION,\r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         X.STATUS,\r\n" + //
                 "         X.SUBMITTED_DATE, X.USER_NAME, X.DATE_TIME\r\n" + //
-                "  FROM  ENVELOPE_LIST X \r\n" + //
-                "  UNION ALL \r\n" + //
-                "  SELECT Y.APPROVAL_TYPE, '' AS ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
-                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, \r\n" + //
-                "         TO_CHAR(Y.CYCLE_ID) AS CYCLE_ID, Y.CYCLE_NO, TO_CHAR(Y.DESCRIPTION) AS DESCRIPTION, \r\n" + //
-                "         Y.STATUS, \r\n" + //
+                "  FROM  ENVELOPE_LIST X\r\n" + //
+                "  UNION ALL\r\n" + //
+                "  SELECT Y.APPROVAL_TYPE, '' AS ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
+                "         TO_CHAR(Y.CYCLE_ID) AS CYCLE_ID, Y.CYCLE_NO, TO_CHAR(Y.DESCRIPTION) AS DESCRIPTION,\r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         Y.STATUS,\r\n" + //
                 "         Y.SUBMITTED_DATE, Y.USER_NAME, Y.DATE_TIME\r\n" + //
                 "  FROM CYCLE_LIST Y\r\n" + //
+                "  UNION ALL\r\n" + //
+                "  SELECT BL.APPROVAL_TYPE, BL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
+                "         '' AS CYCLE_ID, '' AS CYCLE_NO, '' AS DESCRIPTION,\r\n" + //
+                "         TO_CHAR(BL.BORROW_ID) AS BORROW_ID, TO_CHAR(BL.BORROW_NAME) AS BORROW_NAME,\r\n" + //
+                "         TO_CHAR(BL.BORROWER_CIF) AS BORROWER_CIF, TO_CHAR(BL.PURPOSE) AS PURPOSE, TO_CHAR(BL.DEPARTMENT) AS DEPARTMENT, \r\n"
+                + //
+                "         TO_CHAR(BL.EX_RETURN_DATE) AS EX_RETURN_DATE,  \r\n" + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         BL.STATUS,\r\n" + //
+                "         BL.SUBMITTED_DATE, BL.USER_NAME, BL.DATE_TIME\r\n" + //
+                "  FROM BORROW_LIST BL\r\n" + //
+                "  UNION ALL \r\n" + //
+                "  SELECT RL.APPROVAL_TYPE, RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
+                "         RL.CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO, \r\n" + //
+                "         '' AS CYCLE_ID, '' AS CYCLE_NO, '' AS DESCRIPTION, \r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                + //
+                "         TO_CHAR(RL.RELEASE_ID) AS RELEASE_ID, RL.RELEASE_DATE, TO_CHAR(RL.REASON) AS REASON, \r\n" + //
+                "         RL.STATUS, \r\n" + //
+                "         RL.SUBMITTED_DATE, RL.USER_NAME, RL.DATE_TIME\r\n" + //
+                "  FROM RELEASE_LIST RL \r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
-                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))\r\n" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.BORROWER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.BORROW_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (LOWER(Z.REASON) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?))\r\n" + //
                 "ORDER BY Z.DATE_TIME DESC\r\n" + //
                 "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY ";
@@ -931,45 +1361,48 @@ public class EnvelopeRepository {
 
             envelope.put("approvalType", rs.getString("APPROVAL_TYPE"));
             envelope.put("type", rs.getString("ENV_TYPE"));
-
+            // envelope
             envelope.put("id", rs.getString("ENV_ID"));
             envelope.put("envNo", rs.getString("ENV_NO"));
             envelope.put("receiptSheet", rs.getString("RECEIPT_SHEET"));
             envelope.put("customerCif", rs.getString("CUSTOMER_CIF"));
             envelope.put("customerName", rs.getString("CUSTOMER_NAME"));
             envelope.put("boxId", rs.getString("BOX_ID"));
-
+            envelope.put("boxNo", rs.getString("BOX_NO"));
+            // cycle
             envelope.put("cycleId", rs.getString("CYCLE_ID"));
             envelope.put("cycleNo", rs.getString("CYCLE_NO"));
             envelope.put("description", rs.getString("DESCRIPTION"));
+            // borrow
+            envelope.put("borrowId", rs.getString("BORROW_ID"));
+            envelope.put("borrowName", rs.getString("BORROW_NAME"));
+            envelope.put("purpose", rs.getString("PURPOSE"));
+            envelope.put("department", rs.getString("DEPARTMENT"));
+            envelope.put("exReturnDate", rs.getString("EX_RETURN_DATE"));
+            // release
+            envelope.put("releaseId", rs.getString("RELEASE_ID"));
+            envelope.put("releaseDate", rs.getString("RELEASE_DATE"));
+            envelope.put("reason", rs.getString("REASON"));
 
             envelope.put("status", rs.getString("STATUS"));
             envelope.put("submittedDate", rs.getString("SUBMITTED_DATE"));
             envelope.put("actionBy", rs.getString("USER_NAME"));
 
-            // envelope.setId(rs.getString("ENV_ID"));
-            // envelope.setEnvNo(rs.getString("ENV_NO"));
-            // envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
-            // envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
-            // envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
-            // envelope.setBoxId(rs.getString("BOX_ID"));
-            // envelope.setStatus(rs.getString("STATUS"));
-            // envelope.setType(rs.getString("ENV_TYPE"));
-            // envelope.setSubmittedDate(rs.getString("SUBMITTED_DATE"));
-            // envelope.setActionBy(rs.getString("USER_NAME"));
-
             return envelope;
         }, roleName, roleName, unitCode, roleName, roleName, roleName, branchId,
-                roleName, branchId, roleName, roleName, search, search, search, search, search,
+                roleName, branchId, roleName, roleName, roleName, roleName, unitCode,
+                roleName, roleName, roleName, branchId, roleName, branchId,
+                roleName, roleName, unitCode, roleName, roleName, roleName, branchId,
+                roleName, branchId, search, search, search, search, search, search, search, search,
                 type, type, offSet, size);
     }
 
     public int countApprovalEnvelope(String search, String type, String roleName, String branchId,
             String unitCode, String userId) {
 
-        String sql = "WITH \r\n" + //
+        String sql = "WITH\r\n" + //
                 "  ENVELOPE_LIST AS\r\n" + //
-                "    (SELECT 'Envelope' AS APPROVAL_TYPE, 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO, \r\n"
+                "    (SELECT 'Envelope' AS APPROVAL_TYPE, 'Register' AS ENV_TYPE, T.ENV_ID, MAX(T.ENV_NO) AS ENV_NO,\r\n"
                 + //
                 "            MAX(T.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n" + //
                 "            MAX(T.CUSTOMER_CIF) AS CUSTOMER_CIF, MAX(T.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
@@ -985,49 +1418,123 @@ public class EnvelopeRepository {
                 "                OR (? = 'CMD_Inputter' AND T.STATUS = 2)\r\n" + //
                 "                OR (? = 'CMD_Authorizer' AND T.STATUS = 4)\r\n" + //
                 "                OR (? = 'CSD_Inputter' AND T.BRANCH_ID = ? AND T.STATUS = 6)\r\n" + //
-                "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ? AND T.STATUS = 8))\r\n" + //
-                "     GROUP BY T.ENV_ID), \r\n" + //
-                "     \r\n" + //
-                "  CYCLE_LIST AS \r\n" + //
-                "    (SELECT 'Cycle' AS APPROVAL_TYPE, A.CYCLE_ID, MAX(A.CYCLE_NO) AS CYCLE_NO, MAX(A.DESCRIPTION) AS DESCRIPTION, \r\n"
+                "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ? AND T.STATUS = 8)) \r\n" + //
+                "     GROUP BY T.ENV_ID),\r\n" + //
+                "\r\n" + //
+                "  CYCLE_LIST AS\r\n" + //
+                "    (SELECT 'Cycle' AS APPROVAL_TYPE, A.CYCLE_ID, MAX(A.CYCLE_NO) AS CYCLE_NO, MAX(A.DESCRIPTION) AS DESCRIPTION,\r\n"
                 + //
-                "            TO_CHAR(MAX(A.START_DATE), 'YYYY-MM-DD') AS START_DATE, \r\n" + //
-                "            TO_CHAR(MAX(A.END_DATE), 'YYYY-MM-DD') AS END_DATE, \r\n" + //
-                "            MAX(A.STATUS) AS STATUS, \r\n" + //
+                "            TO_CHAR(MAX(A.START_DATE), 'YYYY-MM-DD') AS START_DATE,\r\n" + //
+                "            TO_CHAR(MAX(A.END_DATE), 'YYYY-MM-DD') AS END_DATE,\r\n" + //
+                "            MAX(A.STATUS) AS STATUS,\r\n" + //
                 "            TO_CHAR(MIN(B.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
                 "            MAX(B.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY B.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(B.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_CYCLE A LEFT JOIN CIM_USER_LOG B ON A.CYCLE_ID = B.TABLE_ID\r\n" + //
-                "     WHERE B.TABLE_NAME = 'CIM_CYCLE' \r\n" + //
+                "     WHERE B.TABLE_NAME = 'CIM_CYCLE'\r\n" + //
                 "           AND A.STATUS = 2\r\n" + //
                 "           AND ((? = 'Admin') OR (? IN ('CSD_Authorizer', 'RMD_Authorizer')))\r\n" + //
-                "     GROUP BY A.CYCLE_ID)      \r\n" + //
-                "SELECT COUNT(*) AS COUNT_VALUE FROM(\r\n" + //
-                "  SELECT X.APPROVAL_TYPE, X.ENV_TYPE, TO_CHAR(X.ENV_ID) AS ENV_ID, X.ENV_NO, TO_CHAR(X.RECEIPT_SHEET) AS RECEIPT_SHEET, \r\n"
+                "     GROUP BY A.CYCLE_ID),\r\n" + //
+                "  BORROW_LIST AS\r\n" + //
+                "    (SELECT 'Borrow' AS APPROVAL_TYPE, 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
+                "            MAX(C.BORROWER_NAME) AS BORROW_NAME,\r\n" + //
+                "            MAX(C.BORROWER_CIF) AS BORROWER_CIF,\r\n" + //
+                "            MAX(C.PURPOSE) AS PURPOSE,\r\n" + //
+                "            MAX(C.DEPARTMENT) AS DEPARTMENT, \r\n" + //
+                "            TO_CHAR(MAX(C.EX_RETURN_DATE), 'YYYY-MM-DD') AS EX_RETURN_DATE, \r\n" + //
+                "            MAX(C.STATUS) AS STATUS,\r\n" + //
+                "            TO_CHAR(MIN(D.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(D.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY D.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(D.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
+                "     WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
+                "           AND ((? = 'Admin' AND C.STATUS IN (1, 2, 4, 6, 8)) OR (? = 'ICD_Authorizer' AND C.UNIT_CODE = ? AND C.STATUS = 1)\r\n"
                 + //
-                "         X.CUSTOMER_CIF, X.CUSTOMER_NAME, TO_CHAR(X.BOX_ID) AS BOX_ID, \r\n" + //
-                "         '' AS CYCLE_NO, '' AS DESCRIPTION, \r\n" + //
-                "         X.STATUS, \r\n" + //
+                "                OR (? = 'CMD_Inputter' AND C.STATUS = 2)\r\n" + //
+                "                OR (? = 'CMD_Authorizer' AND C.STATUS = 4)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND C.BRANCH_ID = ? AND C.STATUS = 6)\r\n" + //
+                "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS = 8))\r\n" + //
+                "     GROUP BY C.BORROW_ID), \r\n" + //
+                "  RELEASE_LIST AS\r\n" + //
+                "    (SELECT 'Release' AS APPROVAL_TYPE, 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
+                "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE, \r\n" + //
+                "            MAX(E.REASON) AS REASON,\r\n" + //
+                "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
+                "            MAX(E.STATUS) AS STATUS,\r\n" + //
+                "            TO_CHAR(MIN(F.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(F.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY F.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
+                "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
+                "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
+                "           AND ((? = 'Admin' AND E.STATUS IN (1, 2, 4, 6, 8)) OR (? = 'ICD_Authorizer' AND E.UNIT_CODE = ? AND E.STATUS = 1)\r\n"
+                + //
+                "                OR (? = 'CMD_Inputter' AND E.STATUS = 2)\r\n" + //
+                "                OR (? = 'CMD_Authorizer' AND E.STATUS = 4)\r\n" + //
+                "                OR (? = 'CSD_Inputter' AND E.BRANCH_ID = ? AND E.STATUS = 6)\r\n" + //
+                "                OR (? = 'CSD_Authorizer' AND E.BRANCH_ID = ? AND E.STATUS = 8))\r\n" + //
+                "     GROUP BY E.RELEASE_ID)\r\n" + //
+                "   \r\n" + //
+                "SELECT COUNT(*) AS COUNT_VALUE FROM(\r\n" + //
+                "  SELECT X.APPROVAL_TYPE, X.ENV_TYPE, TO_CHAR(X.ENV_ID) AS ENV_ID, X.ENV_NO, TO_CHAR(X.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
+                + //
+                "         X.CUSTOMER_CIF, X.CUSTOMER_NAME, TO_CHAR(X.BOX_ID) AS BOX_ID,\r\n" + //
+                "         (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = X.BOX_ID) AS BOX_NO,\r\n" + //
+                "         '' AS CYCLE_ID, '' AS CYCLE_NO, '' AS DESCRIPTION,\r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         X.STATUS,\r\n" + //
                 "         X.SUBMITTED_DATE, X.USER_NAME, X.DATE_TIME\r\n" + //
-                "  FROM  ENVELOPE_LIST X \r\n" + //
-                "  UNION ALL \r\n" + //
-                "  SELECT Y.APPROVAL_TYPE, '' AS ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
-                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, \r\n" + //
-                "         Y.CYCLE_NO, TO_CHAR(Y.DESCRIPTION) AS DESCRIPTION, \r\n" + //
-                "         Y.STATUS, \r\n" + //
+                "  FROM  ENVELOPE_LIST X\r\n" + //
+                "  UNION ALL\r\n" + //
+                "  SELECT Y.APPROVAL_TYPE, '' AS ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
+                "         TO_CHAR(Y.CYCLE_ID) AS CYCLE_ID, Y.CYCLE_NO, TO_CHAR(Y.DESCRIPTION) AS DESCRIPTION,\r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         Y.STATUS,\r\n" + //
                 "         Y.SUBMITTED_DATE, Y.USER_NAME, Y.DATE_TIME\r\n" + //
                 "  FROM CYCLE_LIST Y\r\n" + //
+                "  UNION ALL\r\n" + //
+                "  SELECT BL.APPROVAL_TYPE, BL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
+                "         '' AS CYCLE_ID, '' AS CYCLE_NO, '' AS DESCRIPTION,\r\n" + //
+                "         TO_CHAR(BL.BORROW_ID) AS BORROW_ID, TO_CHAR(BL.BORROW_NAME) AS BORROW_NAME,\r\n" + //
+                "         TO_CHAR(BL.BORROWER_CIF) AS BORROWER_CIF, TO_CHAR(BL.PURPOSE) AS PURPOSE, TO_CHAR(BL.DEPARTMENT) AS DEPARTMENT, \r\n"
+                + //
+                "         TO_CHAR(BL.EX_RETURN_DATE) AS EX_RETURN_DATE,  \r\n" + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         BL.STATUS,\r\n" + //
+                "         BL.SUBMITTED_DATE, BL.USER_NAME, BL.DATE_TIME\r\n" + //
+                "  FROM BORROW_LIST BL\r\n" + //
+                "  UNION ALL \r\n" + //
+                "  SELECT RL.APPROVAL_TYPE, RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
+                "         RL.CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO, \r\n" + //
+                "         '' AS CYCLE_ID, '' AS CYCLE_NO, '' AS DESCRIPTION, \r\n" + //
+                "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
+                + //
+                "         TO_CHAR(RL.RELEASE_ID) AS RELEASE_ID, RL.RELEASE_DATE, TO_CHAR(RL.REASON) AS REASON, \r\n" + //
+                "         RL.STATUS, \r\n" + //
+                "         RL.SUBMITTED_DATE, RL.USER_NAME, RL.DATE_TIME\r\n" + //
+                "  FROM RELEASE_LIST RL \r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR ((LOWER(Z.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (LOWER(Z.RECEIPT_SHEET) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (Z.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
-                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')))\r\n" + //
+                "                             OR (LOWER(Z.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "                             OR (Z.BORROWER_CIF LIKE '%' || ? || '%')\r\n" + //
+                "                             OR (LOWER(Z.BORROW_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
+                "               OR (LOWER(Z.REASON) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?)) ";
 
         return jdbcTemplate.queryForObject(sql, Integer.class,
                 roleName, roleName, unitCode, roleName, roleName, roleName, branchId,
-                roleName, branchId, roleName, roleName, search, search, search, search, search,
+                roleName, branchId, roleName, roleName, roleName, roleName, unitCode,
+                roleName, roleName, roleName, branchId, roleName, branchId,
+                roleName, roleName, unitCode, roleName, roleName, roleName, branchId,
+                roleName, branchId, search, search, search, search, search, search, search, search,
                 type, type);
     }
 
@@ -1078,4 +1585,57 @@ public class EnvelopeRepository {
             return unit;
         }, search, search, search);
     }
+
+    public List<Map<String, String>> getEnvelopeByCif(String cif) {
+        String sql = "SELECT T.ENV_ID, T.ENV_NO, T.RECEIPT_SHEET, T.STATUS, \r\n" + //
+                "       T.BOX_ID, \r\n" + //
+                "       (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = T.BOX_ID) AS BOX_NO, \r\n" + //
+                "       (SELECT COUNT(*) FROM CIM_MORTGAGE WHERE ENV_ID = T.ENV_ID) AS COUNT_MORTGAGE, \r\n" + //
+                "       (SELECT COUNT(*) FROM CIM_COLLATERAL WHERE ENV_ID = T.ENV_ID) AS COUNT_COLLATERAL\r\n" + //
+                "FROM CIM_ENVELOPE T\r\n" + //
+                "WHERE T.STATUS = 10\r\n" + //
+                "      AND T.CUSTOMER_CIF = ?";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Map<String, String> map = new HashMap<>();
+
+            map.put("envId", rs.getString("ENV_ID"));
+            map.put("envNo", rs.getString("ENV_NO"));
+            map.put("receiptSheet", rs.getString("RECEIPT_SHEET"));
+            map.put("status", rs.getString("STATUS"));
+            map.put("boxId", rs.getString("BOX_ID"));
+            map.put("boxNo", rs.getString("BOX_NO"));
+            map.put("countMortgage", rs.getString("COUNT_MORTGAGE"));
+            map.put("countCollateral", rs.getString("COUNT_COLLATERAL"));
+
+            return map;
+        }, cif);
+    }
+
+    public List<Map<String, String>> getEnvelopeByCifForRelease(String cif) {
+        String sql = "SELECT T.ENV_ID, T.ENV_NO, T.RECEIPT_SHEET, T.STATUS, \r\n" + //
+                "       T.BOX_ID, \r\n" + //
+                "       (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = T.BOX_ID) AS BOX_NO, \r\n" + //
+                "       (SELECT COUNT(*) FROM CIM_MORTGAGE WHERE ENV_ID = T.ENV_ID) AS COUNT_MORTGAGE, \r\n" + //
+                "       (SELECT COUNT(*) FROM CIM_COLLATERAL WHERE ENV_ID = T.ENV_ID) AS COUNT_COLLATERAL\r\n" + //
+                "FROM CIM_ENVELOPE T\r\n" + //
+                "WHERE T.STATUS = 10\r\n" + //
+                "      AND T.CUSTOMER_CIF = ?";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Map<String, String> map = new HashMap<>();
+
+            map.put("envId", rs.getString("ENV_ID"));
+            map.put("envNo", rs.getString("ENV_NO"));
+            map.put("receiptSheet", rs.getString("RECEIPT_SHEET"));
+            map.put("status", rs.getString("STATUS"));
+            map.put("boxId", rs.getString("BOX_ID"));
+            map.put("boxNo", rs.getString("BOX_NO"));
+            map.put("countMortgage", rs.getString("COUNT_MORTGAGE"));
+            map.put("countCollateral", rs.getString("COUNT_COLLATERAL"));
+
+            return map;
+        }, cif);
+    }
+
 }
