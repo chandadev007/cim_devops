@@ -84,10 +84,10 @@ public class ReleaseService {
         }
     }
 
-    public String releaseItem(String releaseId, String envId, String docType, String docId) {
+    public String releaseItem(String releaseId, String envId, String docType, String docId, String qty) {
         logger.info("Initiating release item for releaseId: {}, envId: {}", releaseId, envId);
         try {
-            String result = releaseRepository.releaseItem(releaseId, envId, docType, docId);
+            String result = releaseRepository.releaseItem(releaseId, envId, docType, docId, qty);
             return result;
         } catch (Exception e) {
             logger.error("Error creating release item for releaseId {}: {}", releaseId, e.getMessage());
@@ -95,17 +95,27 @@ public class ReleaseService {
         }
     }
 
+    public String releaseItem(String releaseId, String envId, String docType, String docId) {
+        return releaseItem(releaseId, envId, docType, docId, "");
+    }
+
     public String releaseItemEdit(String releaseItemId, String releaseId, String envId, String docType, String docId,
-            String status) {
+            String qty, String status) {
         logger.info("Initiating release item edit for releaseItemId: {}, releaseId: {}, envId: {}", releaseItemId,
                 releaseId, envId);
         try {
-            String result = releaseRepository.releaseItemEdit(releaseItemId, releaseId, envId, docType, docId, status);
+            String result = releaseRepository.releaseItemEdit(releaseItemId, releaseId, envId, docType, docId, qty,
+                    status);
             return result;
         } catch (Exception e) {
             logger.error("Error editing release item for releaseItemId {}: {}", releaseItemId, e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
+    }
+
+    public String releaseItemEdit(String releaseItemId, String releaseId, String envId, String docType, String docId,
+            String status) {
+        return releaseItemEdit(releaseItemId, releaseId, envId, docType, docId, "", status);
     }
 
     public List<UserHistory> getUserHistoriesByReleaseId(String releaseId) {

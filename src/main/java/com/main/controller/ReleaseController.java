@@ -79,7 +79,8 @@ public class ReleaseController {
                     if (mortgages != null) {
                         for (JsonNode mortgage : mortgages) {
                             String mortgageId = mortgage.path("mortgageId").asText();
-                            releaseService.releaseItem(outId, envId, "1", mortgageId);
+                            String mortgageQty = mortgage.path("qty").asText("");
+                            releaseService.releaseItem(outId, envId, "1", mortgageId, mortgageQty);
                         }
                     }
 
@@ -87,7 +88,8 @@ public class ReleaseController {
                     if (collaterals != null) {
                         for (JsonNode collateral : collaterals) {
                             String collateralId = collateral.path("collateralId").asText();
-                            releaseService.releaseItem(outId, envId, "2", collateralId);
+                            String collateralQty = collateral.path("qty").asText("");
+                            releaseService.releaseItem(outId, envId, "2", collateralId, collateralQty);
                         }
                     }
                 }
@@ -183,9 +185,10 @@ public class ReleaseController {
                         for (JsonNode mortgage : mortgages) {
                             String releaseItemId = mortgage.path("releaseItemId").asText();
                             String mortgageId = mortgage.path("mortgageId").asText();
+                            String qty = mortgage.path("qty").asText("");
                             String status = mortgage.path("status").asText();
                             releaseService.releaseItemEdit(releaseItemId, releaseId, envId, "1", mortgageId,
-                                    status);
+                                    qty, status);
                         }
                     }
                     // collateral
@@ -193,9 +196,10 @@ public class ReleaseController {
                         for (JsonNode collateral : collaterals) {
                             String releaseItemId = collateral.path("releaseItemId").asText();
                             String collateralId = collateral.path("collateralId").asText();
+                            String qty = collateral.path("qty").asText("");
                             String status = collateral.path("status").asText();
                             releaseService.releaseItemEdit(releaseItemId, releaseId, envId, "2", collateralId,
-                                    status);
+                                    qty, status);
                         }
                     }
                 }

@@ -27,7 +27,7 @@ import com.main.service.AppManagementGateWay;
 import com.main.service.BoxService;
 import com.main.service.BorrowService;
 import com.main.service.EnvelopeService;
-import com.main.service.FileManagementGateway;
+import com.main.service.ModificationService;
 import com.main.service.ReleaseService;
 import com.main.service.StockCycleService;
 import com.main.service.T24Service;
@@ -74,7 +74,6 @@ public class BaseApiController {
         private static final Logger log = LoggerFactory.getLogger(BaseApiController.class);
 
         private final ObjectMapper objectMapper = new ObjectMapper();
-        private final FileManagementGateway fileManagementGateway;
         private final AppManagementGateWay appManagementGateWay;
         private final Utilities utilities;
 
@@ -85,12 +84,12 @@ public class BaseApiController {
         private final StockCycleController stockCycleController;
         private final BorrowController borrowController;
         private final ReleaseController releaseController;
+        private final ModificationController modificationController;
 
-        public BaseApiController(FileManagementGateway fileManagementGateway, AppManagementGateWay appManagementGateWay,
+        public BaseApiController(AppManagementGateWay appManagementGateWay,
                         Utilities utilities, EnvelopeService envelopeService, T24Service t24Service,
                         BoxService boxService, StockCycleService stockCycleService, BorrowService borrowService,
-                        ReleaseService releaseService) {
-                this.fileManagementGateway = fileManagementGateway;
+                        ReleaseService releaseService, ModificationService modificationService) {
                 this.appManagementGateWay = appManagementGateWay;
                 this.utilities = utilities;
 
@@ -101,36 +100,8 @@ public class BaseApiController {
                 this.stockCycleController = new StockCycleController(utilities, stockCycleService);
                 this.borrowController = new BorrowController(utilities, borrowService, envelopeService);
                 this.releaseController = new ReleaseController(utilities, releaseService, envelopeService);
-        }
-
-        @PostMapping(value = "/upload")
-        public ResponseEntity<?> uploadFile(@RequestPart(value = "files", required = false) MultipartFile[] file) {
-
-                MultipartFile[] safeFiles = file != null ? file : new MultipartFile[0];
-                List<MultipartFile> fileList = Arrays.asList(safeFiles);
-                return fileManagementGateway.upload(fileList, "type");
-        }
-
-        @PostMapping(value = "/download")
-        public ResponseEntity<?> downloadFile(@RequestBody(required = false) String entity,
-                        @RequestPart(value = "body", required = false) String payload) {
-
-                try {
-                        JsonNode root = entity == null || entity.isEmpty() ? objectMapper.readTree(payload)
-                                        : objectMapper.readTree(entity);
-
-                        JsonNode data = root.path("data");
-                        String filePath = data.path("filePath").asText();
-
-                        if (filePath == null || filePath.isBlank()) {
-                                return badRequest("Missing filePath");
-                        }
-
-                        return fileManagementGateway.download(filePath, "type");
-                } catch (Exception e) {
-                        log.error("Error processing /download request", e);
-                        return internalError();
-                }
+                this.modificationController = new ModificationController(utilities, modificationService,
+                                envelopeService);
         }
 
         @PostMapping(value = "/doProcess")
@@ -486,6 +457,24 @@ public class BaseApiController {
                                 case "cim_513" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? releaseController.cim_513(data, userId, userName)
                                                 : forbidden();
+
+                                // cim_600: modification get envelope by envNo
+                                case "cim_600" -> modificationController.cim_600(data);
+
+                                // cim_601: modification create
+                                case "cim_601" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                                ? modificationController.cim_601(data, branchId, unitCode, userId,
+                                                                userName)
+                                                : forbidden();
+
+                                // cim_602: modification update
+                                case "cim_602" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                                ? modificationController.cim_602(data, branchId, unitCode, userId,
+                                                                userName)
+                                                : forbidden();
+
+                                // cim_603: modification detail
+                                case "cim_603" -> modificationController.cim_603(data);
 
                                 default -> badRequest("The process are not matching");
                         };

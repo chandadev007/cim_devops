@@ -4,6 +4,7 @@ import java.util.List;
 
 public class Envelope {
     private String id;
+    private String envId;
     private String envNo;
     private String branchId;
     private String branchName;
@@ -193,6 +194,14 @@ public class Envelope {
 
     public void setBranchName(String branchName) {
         this.branchName = branchName;
+    }
+
+    public String getEnvId() {
+        return envId;
+    }
+
+    public void setEnvId(String envId) {
+        this.envId = envId;
     }
 
 }

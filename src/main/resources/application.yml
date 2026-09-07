@@ -56,12 +56,6 @@ cim:
 
   file-management:
     app-code: CIM
-    upload:
-      url: http://10.195.6.52:8082/upload
-    download:
-      url: http://10.195.6.52:8082/download
-    user: bidc
-    password: 'BIDc@12313210825' 
 
   role:
     admin: Admin

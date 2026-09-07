@@ -571,6 +571,41 @@ public class EnvelopeRepository {
         }, envId);
     }
 
+    public List<Envelope> getEnvelopeByEnvNo(String envNo) {
+        String sql = "SELECT T.ENV_ID, T.ENV_NO, T.BRANCH_ID, T.UNIT_ACRONYM, \r\n" + //
+                "       T.CUSTOMER_CIF, T.CUSTOMER_NAME, T.ADDRESS, \r\n" + //
+                "       TO_CHAR(T.RECEIVE_DATE, 'YYYY-MM-DD') AS RECEIVE_DATE, \r\n" + //
+                "       TO_CHAR(T.REGISTER_DATE, 'YYYY-MM-DD') AS REGISTER_DATE,\r\n" + //
+                "       T.BOX_ID, T.RECEIPT_SHEET,\r\n" + //
+                "       (SELECT BRANCH_NAME FROM CIM_BRANCH WHERE BRANCH_ID = T.BRANCH_ID) AS BRANCH_NAME, \r\n" + //
+                "       (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = T.BOX_ID) AS BOX_NO, \r\n" + //
+                "       T.STATUS\r\n" + //
+                "FROM CIM_ENVELOPE T \r\n" + //
+                "WHERE STATUS in (10) AND T.ENV_NO = ?";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Envelope envelope = new Envelope();
+
+            envelope.setId(rs.getString("ENV_ID"));
+            envelope.setEnvId(rs.getString("ENV_ID"));
+            envelope.setEnvNo(rs.getString("ENV_NO"));
+            envelope.setBranchId(rs.getString("BRANCH_ID"));
+            envelope.setBranchName(rs.getString("BRANCH_NAME"));
+            envelope.setUnitCode(rs.getString("UNIT_ACRONYM"));
+            envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
+            envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
+            envelope.setReceiveDate(rs.getString("RECEIVE_DATE"));
+            envelope.setRegisterDate(rs.getString("REGISTER_DATE"));
+            envelope.setBoxId(rs.getString("BOX_ID"));
+            envelope.setBoxNo(rs.getString("BOX_NO"));
+            envelope.setStatus(rs.getString("STATUS"));
+            envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
+            envelope.setAddress(rs.getString("ADDRESS"));
+
+            return envelope;
+        }, envNo);
+    }
+
     public List<Mortgage> getMortgagesByEnvId(String envId) {
         String sql = "SELECT T.MORTGAGE_ID, T.MORTGAGE_TYPE_ID, T.MORTGAGE_REF, \r\n" + //
                 "       T.QTY, T.ORIGINAL, T.TRUE_COPY, T.COPY_SIGN, T.COPY, T.MORTGAGE_STATUS\r\n" + //
@@ -718,7 +753,7 @@ public class EnvelopeRepository {
                 "            MAX(F.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY F.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
-                "                        LFFT JOIN CIM_ENVELOPE CE ON E.CUSTOMER_CIF = CE.CUSTOMER_CIF\r\n" + //
+                "                        LEFT JOIN CIM_ENVELOPE CE ON E.CUSTOMER_CIF = CE.CUSTOMER_CIF\r\n" + //
                 "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
                 "           AND E.STATUS IN (10)\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND E.UNIT_CODE = ? AND (F.USER_ID = ? AND F.STATUS = 1))\r\n"
@@ -1340,7 +1375,7 @@ public class EnvelopeRepository {
                 "  FROM BORROW_LIST BL\r\n" + //
                 "  UNION ALL \r\n" + //
                 "  SELECT RL.APPROVAL_TYPE, RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
-                "         RL.CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO, \r\n" + //
+                "         RL.CUSTOMER_CIF, RL.CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO, \r\n" + //
                 "         '' AS CYCLE_ID, '' AS CYCLE_NO, '' AS DESCRIPTION, \r\n" + //
                 "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
                 + //

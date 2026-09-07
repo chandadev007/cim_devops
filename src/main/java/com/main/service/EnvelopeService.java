@@ -192,6 +192,16 @@ public class EnvelopeService {
         }
     }
 
+    public List<Envelope> getEnvelopeByEnvNo(String envNo) {
+        logger.info("Initiating get envelope by envNo for envNo: {}", envNo);
+        try {
+            return envelopeRepository.getEnvelopeByEnvNo(envNo);
+        } catch (Exception e) {
+            logger.error("Error getting envelope by envNo for envNo {}: {}", envNo, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
     public List<Mortgage> getMortgagesByEnvId(String envId) {
         logger.info("Initiating get mortgages by id for envelope id: {}", envId);
         try {

@@ -135,6 +135,7 @@ public class ReleaseRepository {
                         new SqlParameter("IN_ENV_ID", Types.VARCHAR),
                         new SqlParameter("IN_DOC_TYPE", Types.VARCHAR),
                         new SqlParameter("IN_DOC_ID", Types.VARCHAR),
+                        new SqlParameter("IN_QTY", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
@@ -149,6 +150,7 @@ public class ReleaseRepository {
                         new SqlParameter("IN_ENV_ID", Types.VARCHAR),
                         new SqlParameter("IN_DOC_TYPE", Types.VARCHAR),
                         new SqlParameter("IN_DOC_ID", Types.VARCHAR),
+                        new SqlParameter("IN_QTY", Types.VARCHAR),
                         new SqlParameter("IN_STATUS", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
@@ -259,12 +261,13 @@ public class ReleaseRepository {
         }
     }
 
-    public String releaseItem(String releaseId, String envId, String docType, String docId) {
+    public String releaseItem(String releaseId, String envId, String docType, String docId, String qty) {
         SqlParameterSource in = new MapSqlParameterSource()
                 .addValue("IN_RELEASE_ID", releaseId)
                 .addValue("IN_ENV_ID", envId)
                 .addValue("IN_DOC_TYPE", docType)
-                .addValue("IN_DOC_ID", docId);
+                .addValue("IN_DOC_ID", docId)
+                .addValue("IN_QTY", qty);
 
         Map<String, Object> responseMap = new HashMap<>();
         try {
@@ -278,14 +281,19 @@ public class ReleaseRepository {
         }
     }
 
+    public String releaseItem(String releaseId, String envId, String docType, String docId) {
+        return releaseItem(releaseId, envId, docType, docId, "");
+    }
+
     public String releaseItemEdit(String releaseItemId, String releaseId, String envId, String docType, String docId,
-            String status) {
+            String qty, String status) {
         SqlParameterSource in = new MapSqlParameterSource()
                 .addValue("IN_RELEASE_ITEM_ID", releaseItemId)
                 .addValue("IN_RELEASE_ID", releaseId)
                 .addValue("IN_ENV_ID", envId)
                 .addValue("IN_DOC_TYPE", docType)
                 .addValue("IN_DOC_ID", docId)
+                .addValue("IN_QTY", qty)
                 .addValue("IN_STATUS", status);
 
         Map<String, Object> responseMap = new HashMap<>();
@@ -298,6 +306,11 @@ public class ReleaseRepository {
             return String.format("{\"p_result\": \"exception: %s\"}",
                     e.getMessage().replace("\"", "\\\""));
         }
+    }
+
+    public String releaseItemEdit(String releaseItemId, String releaseId, String envId, String docType, String docId,
+            String status) {
+        return releaseItemEdit(releaseItemId, releaseId, envId, docType, docId, "", status);
     }
 
     public List<UserHistory> getUserHistoriesByReleaseId(String releaseId) {
@@ -370,7 +383,7 @@ public class ReleaseRepository {
                 "       (SELECT MORTGAGE_TYPE_NAME FROM CIM_MORTGAGE_TYPE WHERE MORTGAGE_TYPE_ID = B.MORTGAGE_TYPE_ID) AS MORTGAGE_TYPE_NAME,\r\n"
                 + //
                 "       B.QTY AS MORTGAGE_QTY, B.MORTGAGE_REF, B.ORIGINAL, B.TRUE_COPY, B.COPY_SIGN, B.COPY,\r\n" + //
-                "       B.MORTGAGE_STATUS\r\n" + //
+                "       B.MORTGAGE_STATUS, A.QTY\r\n" + //
                 "FROM CIM_RELEASE_ITEM A, CIM_MORTGAGE B\r\n" + //
                 "WHERE A.DOC_ID = B.MORTGAGE_ID\r\n" + //
                 "      AND A.DOC_TYPE = 1\r\n" + //
@@ -379,6 +392,7 @@ public class ReleaseRepository {
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
             Map<String, Object> map = new HashMap<>();
+
             map.put("releaseItemId", rs.getString("RELEASE_ITEM_ID"));
             map.put("mortgageTypeId", rs.getString("MORTGAGE_TYPE_ID"));
             map.put("mortgageTypeName", rs.getString("MORTGAGE_TYPE_NAME"));
@@ -389,6 +403,8 @@ public class ReleaseRepository {
             map.put("copySign", rs.getString("COPY_SIGN"));
             map.put("copy", rs.getString("COPY"));
             map.put("mortStatus", rs.getString("MORTGAGE_STATUS"));
+            map.put("qty", rs.getString("QTY"));
+
             return map;
         }, releaseId, envId);
     }
@@ -397,7 +413,7 @@ public class ReleaseRepository {
         String sql = "SELECT A.RELEASE_ITEM_ID, B.COLLERTAL_NO, B.COLLERTAL_TYPE, B.ORIGINAL,\r\n" + //
                 "       B.QTY AS COLLATERAL_QTY, B.AMOUNT_VALUATION,\r\n" + //
                 "       TO_CHAR(B.ISSUED_DATE, 'YYYY-MM-DD') AS ISSUED_DATE,\r\n" + //
-                "       B.T24_COLLATERAL_ID, B.COLLATERAL_STATUS\r\n" + //
+                "       B.T24_COLLATERAL_ID, B.COLLATERAL_STATUS, A.QTY\r\n" + //
                 "FROM CIM_RELEASE_ITEM A, CIM_COLLATERAL B\r\n" + //
                 "WHERE A.DOC_ID = B.COLLATERAL_ID\r\n" + //
                 "      AND A.DOC_TYPE = 2\r\n" + //
@@ -406,6 +422,7 @@ public class ReleaseRepository {
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
             Map<String, Object> map = new HashMap<>();
+
             map.put("releaseItemId", rs.getString("RELEASE_ITEM_ID"));
             map.put("collateralNo", rs.getString("COLLERTAL_NO"));
             map.put("collateralType", rs.getString("COLLERTAL_TYPE"));
@@ -415,6 +432,8 @@ public class ReleaseRepository {
             map.put("issuedDate", rs.getString("ISSUED_DATE"));
             map.put("t24CollateralId", rs.getString("T24_COLLATERAL_ID"));
             map.put("collStatus", rs.getString("COLLATERAL_STATUS"));
+            map.put("qty", rs.getString("QTY"));
+
             return map;
         }, releaseId, envId);
     }
