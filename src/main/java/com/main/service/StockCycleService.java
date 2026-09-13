@@ -103,11 +103,12 @@ public class StockCycleService {
     }
 
     public String cycleUserLog(String cycleId, String userId, String userName, String actionType, String comment,
-            String description) {
-        logger.info("Initiating cycle user log for cycle id: {}, user id: {}", cycleId, userId);
+            String description, String branchId, String unitCode) {
+        logger.info("Initiating cycle user log for cycle id: {}, user id: {}, branchId: {}, unitCode: {}", cycleId,
+                userId, branchId, unitCode);
         try {
             String result = stockCycleRepository.cycleUserLog(cycleId, userId, userName, actionType, comment,
-                    description);
+                    description, branchId, unitCode);
             return result;
         } catch (Exception e) {
             logger.error("Error creating cycle user log for cycle id {}: {}", cycleId, e.getMessage());

@@ -70,7 +70,8 @@ public class BorrowController {
             }
 
             // create user log
-            borrowService.borrowUserLog(outId, userId, userName, ACTION_CREATE, "", "Borrow Created");
+            borrowService.borrowUserLog(outId, userId, userName, ACTION_CREATE, "", "Borrow Created", branchId,
+                    unitCode);
 
             // envelopes
             JsonNode envelopes = data.path("envelopes");
@@ -104,7 +105,7 @@ public class BorrowController {
         }
     }
 
-    // cim_402: Borrow Check
+    // cim_402: Borrow detail
     public ResponseEntity<?> cim_402(JsonNode data) {
         try {
             String borrowId = data.path("borrowId").asText();
@@ -118,7 +119,6 @@ public class BorrowController {
             for (Map<String, Object> envelope : envelopes) {
                 String envId = (String) envelope.get("envId");
                 Envelope envelopeDetail = envelopeService.getEnvelopeById(envId);
-                ;
 
                 envelope.put("customerCif", envelopeDetail.getCustomerCif());
                 envelope.put("customerName", envelopeDetail.getCustomerName());
@@ -152,7 +152,7 @@ public class BorrowController {
     }
 
     // cim_403: Borrow approve by ICD_Authorizer
-    public ResponseEntity<?> cim_403(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_403(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String borrowId = data.path("borrowId").asText();
             String comment = data.path("comment").asText();
@@ -167,7 +167,7 @@ public class BorrowController {
                 return failure("The process failed to execute: " + pResult);
             }
             borrowService.borrowUserLog(borrowId, userId, userName, ACTION_APPROVE, comment,
-                    "Loan Authorizer approved Borrow");
+                    "Loan Authorizer approved Borrow", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_403 (borrow approve)", e);
@@ -176,7 +176,7 @@ public class BorrowController {
     }
 
     // cim_404: Borrow reject by ICD_Authorizer
-    public ResponseEntity<?> cim_404(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_404(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String borrowId = data.path("borrowId").asText();
             String comment = data.path("comment").asText();
@@ -191,7 +191,7 @@ public class BorrowController {
                 return failure("The process failed to execute: " + pResult);
             }
             borrowService.borrowUserLog(borrowId, userId, userName, ACTION_REJECT, comment,
-                    "Loan Authorizer rejected Borrow");
+                    "Loan Authorizer rejected Borrow", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_404 (borrow reject)", e);
@@ -200,7 +200,7 @@ public class BorrowController {
     }
 
     // cim_405: Borrow approve by CMD_Inputter
-    public ResponseEntity<?> cim_405(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_405(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String borrowId = data.path("borrowId").asText();
             String comment = data.path("comment").asText();
@@ -215,7 +215,7 @@ public class BorrowController {
                 return failure("The process failed to execute: " + pResult);
             }
             borrowService.borrowUserLog(borrowId, userId, userName, ACTION_APPROVE, comment,
-                    "CMD Inputter checked Borrow");
+                    "CMD Inputter checked Borrow", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_405 (borrow approve)", e);
@@ -224,7 +224,7 @@ public class BorrowController {
     }
 
     // cim_406: Borrow reject by CMD_Inputter
-    public ResponseEntity<?> cim_406(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_406(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String borrowId = data.path("borrowId").asText();
             String comment = data.path("comment").asText();
@@ -239,7 +239,7 @@ public class BorrowController {
                 return failure("The process failed to execute: " + pResult);
             }
             borrowService.borrowUserLog(borrowId, userId, userName, ACTION_REJECT, comment,
-                    "CMD Inputter rejected Borrow");
+                    "CMD Inputter rejected Borrow", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_406 (borrow reject)", e);
@@ -248,7 +248,7 @@ public class BorrowController {
     }
 
     // cim_407: Borrow approve by CMD_Authorizer
-    public ResponseEntity<?> cim_407(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_407(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String borrowId = data.path("borrowId").asText();
             String comment = data.path("comment").asText();
@@ -263,7 +263,7 @@ public class BorrowController {
                 return failure("The process failed to execute: " + pResult);
             }
             borrowService.borrowUserLog(borrowId, userId, userName, ACTION_APPROVE, comment,
-                    "CMD Authorizer approved Borrow");
+                    "CMD Authorizer approved Borrow", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_407 (borrow approve)", e);
@@ -272,7 +272,7 @@ public class BorrowController {
     }
 
     // cim_408: Borrow reject by CMD_Authorizer
-    public ResponseEntity<?> cim_408(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_408(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String borrowId = data.path("borrowId").asText();
             String comment = data.path("comment").asText();
@@ -287,7 +287,7 @@ public class BorrowController {
                 return failure("The process failed to execute: " + pResult);
             }
             borrowService.borrowUserLog(borrowId, userId, userName, ACTION_REJECT, comment,
-                    "CMD Authorizer rejected Borrow");
+                    "CMD Authorizer rejected Borrow", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_408 (borrow reject)", e);
@@ -296,7 +296,7 @@ public class BorrowController {
     }
 
     // cim_409: Borrow approve by CSD_Inputter
-    public ResponseEntity<?> cim_409(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_409(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String borrowId = data.path("borrowId").asText();
             String comment = data.path("comment").asText();
@@ -311,7 +311,7 @@ public class BorrowController {
                 return failure("The process failed to execute: " + pResult);
             }
             borrowService.borrowUserLog(borrowId, userId, userName, ACTION_APPROVE, comment,
-                    "CSD Inputter checked Borrow");
+                    "CSD Inputter checked Borrow", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_409 (borrow approve)", e);
@@ -320,7 +320,7 @@ public class BorrowController {
     }
 
     // cim_410: Borrow reject by CSD_Inputter
-    public ResponseEntity<?> cim_410(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_410(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String borrowId = data.path("borrowId").asText();
             String comment = data.path("comment").asText();
@@ -335,7 +335,7 @@ public class BorrowController {
                 return failure("The process failed to execute: " + pResult);
             }
             borrowService.borrowUserLog(borrowId, userId, userName, ACTION_REJECT, comment,
-                    "CSD Inputter rejected Borrow");
+                    "CSD Inputter rejected Borrow", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_410 (borrow reject)", e);
@@ -344,7 +344,7 @@ public class BorrowController {
     }
 
     // cim_411: Borrow approve by CSD_Authorizer
-    public ResponseEntity<?> cim_411(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_411(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String borrowId = data.path("borrowId").asText();
             String comment = data.path("comment").asText();
@@ -359,7 +359,7 @@ public class BorrowController {
                 return failure("The process failed to execute: " + pResult);
             }
             borrowService.borrowUserLog(borrowId, userId, userName, ACTION_APPROVE, comment,
-                    "CSD Authorizer approved Borrow");
+                    "CSD Authorizer approved Borrow", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_411 (borrow approve)", e);
@@ -368,7 +368,7 @@ public class BorrowController {
     }
 
     // cim_412: Borrow reject by CSD_Authorizer
-    public ResponseEntity<?> cim_412(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_412(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String borrowId = data.path("borrowId").asText();
             String comment = data.path("comment").asText();
@@ -383,7 +383,7 @@ public class BorrowController {
                 return failure("The process failed to execute: " + pResult);
             }
             borrowService.borrowUserLog(borrowId, userId, userName, ACTION_REJECT, comment,
-                    "CSD Authorizer rejected Borrow");
+                    "CSD Authorizer rejected Borrow", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_412 (borrow reject)", e);
@@ -413,7 +413,8 @@ public class BorrowController {
                 return failure("The process failed to execute: " + pResult);
             }
             // user action log
-            borrowService.borrowUserLog(borrowId, userId, userName, ACTION_EDIT, "", "Borrow updated");
+            borrowService.borrowUserLog(borrowId, userId, userName, ACTION_EDIT, "", "Borrow updated", branchId,
+                    unitCode);
 
             // borrow item edit
             JsonNode envelopes = data.path("envelopes");
@@ -434,7 +435,6 @@ public class BorrowController {
                             borrowService.borrowItemEdit(borrowItemId, borrowId, envId, "1", docId, qty, status);
                         }
                     }
-
                     // collateral update
                     if (collaterals != null) {
                         for (JsonNode collateral : collaterals) {
@@ -457,7 +457,7 @@ public class BorrowController {
     }
 
     // cim_414: Borrow return by ICD_Authorizer
-    public ResponseEntity<?> cim_414(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_414(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String borrowId = data.path("borrowId").asText();
             if (isBlank(borrowId)) {
@@ -470,7 +470,8 @@ public class BorrowController {
                 return failure("Failed to return borrow.");
             }
             // user action log
-            borrowService.borrowUserLog(borrowId, userId, userName, ACTION_RETURN, "", "Borrow returned");
+            borrowService.borrowUserLog(borrowId, userId, userName, ACTION_RETURN, "", "Borrow returned", branchId,
+                    unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_414 (borrow return)", e);

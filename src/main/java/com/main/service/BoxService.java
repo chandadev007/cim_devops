@@ -33,10 +33,12 @@ public class BoxService {
     }
 
     public String boxUserLog(String boxId, String userId, String userName, String actionType, String comment,
-            String description) {
-        logger.info("Initiating box user log for box: {}, user: {}", boxId, userId);
+            String description, String branchId, String unitCode) {
+        logger.info("Initiating box user log for box: {}, user: {}, branchId: {}, unitCode: {}", boxId, userId,
+                branchId, unitCode);
         try {
-            String result = boxRepository.boxUserLog(boxId, userId, userName, actionType, comment, description);
+            String result = boxRepository.boxUserLog(boxId, userId, userName, actionType, comment, description,
+                    branchId, unitCode);
             return result;
         } catch (Exception e) {
             logger.error("Error creating box user log for box {}: {}", boxId, e.getMessage());

@@ -46,4 +46,27 @@ public class T24 {
             return map;
         }, cif);
     }
+
+    public List<Map<String, Object>> getCollateralListFromT24() {
+        String sql = "SELECT B.COLLATERAL_ID, C.CUSTOMER_CODE, C.SHORT_NAME, \r\n" + //
+                "       A.COLL_STATUS, B.EXECUTION_VALUE,\r\n" + //
+                "       TO_CHAR(TO_DATE(B.VALUE_DATE, 'YYYYMMDD'), 'YYYY-MM-DD') AS ISSUED_DATE, \r\n" + //
+                "       B.ADDRESS, B.DESCRIPTION\r\n" + //
+                "FROM CBC_COLLATERAL_REF A, CBC_COLLATERAL B, CBC_CUSTOMER C \r\n" + //
+                "WHERE A.RECID = B.COLLATERAL_ID \r\n" + //
+                "      AND SUBSTR(A.RECID, 1, INSTR(A.RECID, '.') - 1) = C.CUSTOMER_CODE ";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            Map<String, Object> map = new HashMap<>();
+
+            map.put("collateralId", rs.getString("COLLATERAL_ID"));
+            map.put("collStatus", rs.getString("COLL_STATUS"));
+            map.put("customerCif", rs.getString("CUSTOMER_CODE"));
+            map.put("customerName", rs.getString("SHORT_NAME"));
+            map.put("amountValuation", rs.getString("EXECUTION_VALUE"));
+
+            return map;
+        });
+    }
+
 }

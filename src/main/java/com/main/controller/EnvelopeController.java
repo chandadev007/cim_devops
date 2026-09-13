@@ -68,7 +68,7 @@ public class EnvelopeController {
             }
 
             // create user log
-            envelopeService.envelopUserLog(outEnvId, userId, userName, ACTION_CREATE, "");
+            envelopeService.envelopUserLog(outEnvId, userId, userName, ACTION_CREATE, "", branchId, unitCode);
 
             // init mortgate to db
             JsonNode mortgageListNode = data.path("mortgages");
@@ -96,11 +96,12 @@ public class EnvelopeController {
                     String original = collateral.path("original").asText();
                     String qty = collateral.path("qty").asText();
                     String amountValuation = collateral.path("amountValuation").asText();
+                    String amountValuationKhr = collateral.path("amountValuationKhr").asText();
                     String issuedDate = collateral.path("issuedDate").asText();
                     String collStatus = collateral.path("collStatus").asText();
 
                     envelopeService.collateralCreate(outEnvId, collateralNo, collateralType, original,
-                            qty, amountValuation, issuedDate, collStatus);
+                            qty, amountValuation, amountValuationKhr, issuedDate, collStatus);
                 }
             }
             return success();
@@ -132,7 +133,7 @@ public class EnvelopeController {
                 return failure("The process failed to execute: " + pResult);
             }
             // create user log
-            envelopeService.envelopUserLog(envId, userId, userName, ACTION_EDIT, "");
+            envelopeService.envelopUserLog(envId, userId, userName, ACTION_EDIT, "", branchId, unitCode);
 
             // update mortgage to db
             JsonNode mortgageListNode = data.path("mortgages");
@@ -163,12 +164,13 @@ public class EnvelopeController {
                     String original = collateral.path("original").asText();
                     String qty = collateral.path("qty").asText();
                     String amountValuation = collateral.path("amountValuation").asText();
+                    String amountValuationKhr = collateral.path("amountValuationKhr").asText();
                     String issuedDate = collateral.path("issuedDate").asText();
                     String collStatus = collateral.path("collStatus").asText();
                     String status = collateral.path("status").asText();
 
                     envelopeService.collateralEdit(envId, collateralId, collateralNo, collateralType, original,
-                            qty, amountValuation, issuedDate, collStatus, status);
+                            qty, amountValuation, amountValuationKhr, issuedDate, collStatus, status);
                 }
             }
             return success();
@@ -231,7 +233,7 @@ public class EnvelopeController {
     }
 
     // cim_105 : Envelope approve by ICD_Authorizer
-    public ResponseEntity<?> cim_105(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_105(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
@@ -240,7 +242,7 @@ public class EnvelopeController {
                 return failure("Envelope ID is required");
             }
 
-            return approveAndLog(envId, STAGE_ICD, "", "", userId, userName, comment);
+            return approveAndLog(envId, STAGE_ICD, "", "", userId, userName, comment, branchId, unitCode);
         } catch (Exception e) {
             log.error("Error processing cim_105 (approve ICD_Authorizer)", e);
             return internalError();
@@ -248,7 +250,7 @@ public class EnvelopeController {
     }
 
     // cim_106 : Envelope reject by ICD_Authorizer
-    public ResponseEntity<?> cim_106(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_106(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
@@ -257,7 +259,7 @@ public class EnvelopeController {
                 return failure("Envelope ID is required");
             }
 
-            return rejectAndLog(envId, STAGE_ICD, userId, userName, comment);
+            return rejectAndLog(envId, STAGE_ICD, userId, userName, comment, branchId, unitCode);
         } catch (Exception e) {
             log.error("Error processing cim_106 (reject ICD_Authorizer)", e);
             return internalError();
@@ -265,7 +267,7 @@ public class EnvelopeController {
     }
 
     // cim_107 : Envelope approve by CMD_Inputter
-    public ResponseEntity<?> cim_107(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_107(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
@@ -293,7 +295,7 @@ public class EnvelopeController {
             }
 
             ResponseEntity<?> approveResult = approveAndLog(envId, STAGE_CMD_INPUTTER, "", "", userId, userName,
-                    comment);
+                    comment, branchId, unitCode);
             if (isFailure(approveResult)) {
                 return approveResult;
             }
@@ -313,7 +315,7 @@ public class EnvelopeController {
     }
 
     // cim_108 : Envelope reject by CMD_Inputter
-    public ResponseEntity<?> cim_108(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_108(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
@@ -322,7 +324,7 @@ public class EnvelopeController {
                 return failure("Envelope ID is required");
             }
 
-            return rejectAndLog(envId, STAGE_CMD_INPUTTER, userId, userName, comment);
+            return rejectAndLog(envId, STAGE_CMD_INPUTTER, userId, userName, comment, branchId, unitCode);
         } catch (Exception e) {
             log.error("Error processing cim_108 (reject CMD_Inputter)", e);
             return internalError();
@@ -330,7 +332,7 @@ public class EnvelopeController {
     }
 
     // cim_109 : Envelope approve CMD_Authorizer
-    public ResponseEntity<?> cim_109(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_109(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
@@ -344,7 +346,8 @@ public class EnvelopeController {
                 return collateralCheck;
             }
 
-            return approveAndLog(envId, STAGE_CMD_AUTHORIZER, "", "", userId, userName, comment);
+            return approveAndLog(envId, STAGE_CMD_AUTHORIZER, "", "", userId, userName, comment, branchId,
+                    unitCode);
         } catch (Exception e) {
             log.error("Error processing cim_109 (approve CMD_Authorizer)", e);
             return internalError();
@@ -352,7 +355,7 @@ public class EnvelopeController {
     }
 
     // cim_110 : Envelope reject CMD_Authorizer
-    public ResponseEntity<?> cim_110(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_110(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
@@ -361,7 +364,7 @@ public class EnvelopeController {
                 return failure("Envelope ID is required");
             }
 
-            return rejectAndLog(envId, STAGE_CMD_AUTHORIZER, userId, userName, comment);
+            return rejectAndLog(envId, STAGE_CMD_AUTHORIZER, userId, userName, comment, branchId, unitCode);
         } catch (Exception e) {
             log.error("Error processing cim_110 (reject CMD_Authorizer)", e);
             return internalError();
@@ -369,7 +372,7 @@ public class EnvelopeController {
     }
 
     // cim_111 : Envelope approve by CSD_Inputter
-    public ResponseEntity<?> cim_111(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_111(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
@@ -396,7 +399,8 @@ public class EnvelopeController {
                 return collateralCheck;
             }
 
-            return approveAndLog(envId, STAGE_CSD_INPUTTER, boxId, receiptSheet, userId, userName, comment);
+            return approveAndLog(envId, STAGE_CSD_INPUTTER, boxId, receiptSheet, userId, userName, comment, branchId,
+                    unitCode);
         } catch (Exception e) {
             log.error("Error processing cim_111 (approve CSD_Inputter)", e);
             return internalError();
@@ -404,7 +408,7 @@ public class EnvelopeController {
     }
 
     // cim_112 : Envelope reject CSD_Inputter
-    public ResponseEntity<?> cim_112(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_112(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
@@ -413,7 +417,7 @@ public class EnvelopeController {
                 return failure("Envelope ID is required");
             }
 
-            return rejectAndLog(envId, STAGE_CSD_INPUTTER, userId, userName, comment);
+            return rejectAndLog(envId, STAGE_CSD_INPUTTER, userId, userName, comment, branchId, unitCode);
         } catch (Exception e) {
             log.error("Error processing cim_112 (reject CSD_Inputter)", e);
             return internalError();
@@ -421,7 +425,7 @@ public class EnvelopeController {
     }
 
     // cim_113 : Envelope approve by CSD_Authorizer
-    public ResponseEntity<?> cim_113(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_113(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
@@ -443,7 +447,8 @@ public class EnvelopeController {
                 return failure(bResult);
             }
 
-            return approveAndLog(envId, STAGE_CSD_AUTHORIZER, "", "", userId, userName, comment);
+            return approveAndLog(envId, STAGE_CSD_AUTHORIZER, "", "", userId, userName, comment, branchId,
+                    unitCode);
         } catch (Exception e) {
             log.error("Error processing cim_113 (approve CSD_Authorizer)", e);
             return internalError();
@@ -451,7 +456,7 @@ public class EnvelopeController {
     }
 
     // cim_114 : Envelope reject CSD_Authorizer
-    public ResponseEntity<?> cim_114(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_114(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String envId = data.path("id").asText();
             String comment = data.path("comment").asText();
@@ -460,7 +465,7 @@ public class EnvelopeController {
                 return failure("Envelope ID is required");
             }
 
-            return rejectAndLog(envId, STAGE_CSD_AUTHORIZER, userId, userName, comment);
+            return rejectAndLog(envId, STAGE_CSD_AUTHORIZER, userId, userName, comment, branchId, unitCode);
         } catch (Exception e) {
             log.error("Error processing cim_114 (reject CSD_Authorizer)", e);
             return internalError();
@@ -476,12 +481,14 @@ public class EnvelopeController {
             String status = data.path("status").asText();
             String type = data.path("type").asText();
 
-            List<Map<String, Object>> envelopes = envelopeService.getEnvelopeListMyRequests(page, size, search, roleName, type,
+            List<Map<String, Object>> envelopes = envelopeService.getEnvelopeListMyRequests(page, size, search,
+                    roleName, type,
                     status, branchId, unitCode, userId);
             int count = envelopeService.countEnvelopeListMyRequests(search, roleName, type,
                     status, branchId, unitCode, userId);
 
-            TemplateResponseWithPagination<List<Map<String, Object>>> response = buildPagedResponse(envelopes, count, page, size,
+            TemplateResponseWithPagination<List<Map<String, Object>>> response = buildPagedResponse(envelopes, count,
+                    page, size,
                     "Success");
             return ok(response);
         } catch (Exception e) {
@@ -514,7 +521,7 @@ public class EnvelopeController {
     }
 
     private ResponseEntity<?> approveAndLog(String envId, String stage, String boxId, String receiptSheet,
-            String userId, String userName, String comment) throws Exception {
+            String userId, String userName, String comment, String branchId, String unitCode) throws Exception {
         String procedureResult = envelopeService.envelopeApprove(envId, stage, boxId, receiptSheet);
         JsonNode procedureNode = objectMapper.readTree(procedureResult);
         String pResult = procedureNode.path("p_result").asText();
@@ -523,12 +530,12 @@ public class EnvelopeController {
             return failure("The process failed to execute: " + pResult);
         }
 
-        envelopeService.envelopUserLog(envId, userId, userName, ACTION_APPROVE, comment);
+        envelopeService.envelopUserLog(envId, userId, userName, ACTION_APPROVE, comment, branchId, unitCode);
         return success();
     }
 
-    private ResponseEntity<?> rejectAndLog(String envId, String stage, String userId, String userName, String comment)
-            throws Exception {
+    private ResponseEntity<?> rejectAndLog(String envId, String stage, String userId, String userName, String comment,
+            String branchId, String unitCode) throws Exception {
         String procedureResult = envelopeService.envelopeReject(envId, stage);
         JsonNode procedureNode = objectMapper.readTree(procedureResult);
         String pResult = procedureNode.path("p_result").asText();
@@ -537,7 +544,7 @@ public class EnvelopeController {
             return failure("The process failed to execute: " + pResult);
         }
 
-        envelopeService.envelopUserLog(envId, userId, userName, ACTION_REJECT, comment);
+        envelopeService.envelopUserLog(envId, userId, userName, ACTION_REJECT, comment, branchId, unitCode);
         return success();
     }
 

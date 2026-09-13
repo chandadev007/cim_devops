@@ -102,6 +102,8 @@ public class BorrowRepository {
                         new SqlParameter("IN_ACTION_TYPE", Types.VARCHAR),
                         new SqlParameter("IN_COMMENT", Types.NVARCHAR),
                         new SqlParameter("IN_DESCRIPTION", Types.VARCHAR),
+                        new SqlParameter("IN_BRANCH_ID", Types.VARCHAR),
+                        new SqlParameter("IN_UNIT_CODE", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
@@ -221,14 +223,16 @@ public class BorrowRepository {
     }
 
     public String borrowUserLog(String borrowId, String userId, String userName, String actionType, String comment,
-            String description) {
+            String description, String branchId, String unitCode) {
         SqlParameterSource in = new MapSqlParameterSource()
                 .addValue("IN_BORROW_ID", borrowId)
                 .addValue("IN_USER_ID", userId)
                 .addValue("IN_USER_NAME", userName)
                 .addValue("IN_ACTION_TYPE", actionType)
                 .addValue("IN_COMMENT", comment)
-                .addValue("IN_DESCRIPTION", description);
+                .addValue("IN_DESCRIPTION", description)
+                .addValue("IN_BRANCH_ID", branchId)
+                .addValue("IN_UNIT_CODE", unitCode);
 
         Map<String, Object> responseMap = new HashMap<>();
         try {
@@ -393,7 +397,7 @@ public class BorrowRepository {
 
     public List<Map<String, Object>> getCollateralDocByBorrowId(String borrowId, String envId) {
         String sql = "SELECT A.BORROW_ITEM_ID, B.COLLERTAL_NO, B.COLLERTAL_TYPE, B.ORIGINAL, \r\n" + //
-                "       B.QTY AS COLLATERAL_QTY, B.AMOUNT_VALUATION, \r\n" + //
+                "       B.QTY AS COLLATERAL_QTY, B.AMOUNT_VALUATION, B.AMOUNT_VALUATION_KHR, \r\n" + //
                 "       TO_CHAR(B.ISSUED_DATE, 'YYYY-MM-DD') AS ISSUED_DATE, \r\n" + //
                 "       B.T24_COLLATERAL_ID, B.COLLATERAL_STATUS, \r\n" + //
                 "       A.QTY \r\n" + //
@@ -413,6 +417,7 @@ public class BorrowRepository {
                 map.put("original", rs.getString("ORIGINAL"));
                 map.put("collateralQty", rs.getString("COLLATERAL_QTY"));
                 map.put("amountValuation", rs.getString("AMOUNT_VALUATION"));
+                map.put("amountValuationKhr", rs.getString("AMOUNT_VALUATION_KHR"));
                 map.put("issuedDate", rs.getString("ISSUED_DATE"));
                 map.put("t24CollateralId", rs.getString("T24_COLLATERAL_ID"));
                 map.put("collStatus", rs.getString("COLLATERAL_STATUS"));

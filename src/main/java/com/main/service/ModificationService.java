@@ -20,13 +20,16 @@ public class ModificationService {
         this.modificationRepository = modificationRepository;
     }
 
-    public String modificationCreate(String envId, String receiptSheet, String boxId, String customerCif,
+    public String modificationCreate(String branchId, String unitCode, String envId, String receiptSheet, String boxId,
+            String customerCif,
             String customerName, String receiveDate, String registerDate, String address,
             String modifyBy, String modifyDepartment, String reason) {
-        logger.info("Initiating modification create for envId: {}, customerCif: {}, modifyBy: {}", envId,
-                customerCif, modifyBy);
+        logger.info(
+                "Initiating modification create for branchId: {}, unitCode: {}, envId: {}, customerCif: {}, modifyBy: {}",
+                branchId, unitCode, envId, customerCif, modifyBy);
         try {
-            String result = modificationRepository.modificationCreate(envId, receiptSheet, boxId, customerCif,
+            String result = modificationRepository.modificationCreate(branchId, unitCode, envId, receiptSheet, boxId,
+                    customerCif,
                     customerName, receiveDate, registerDate, address, modifyBy, modifyDepartment, reason);
             return result;
         } catch (Exception e) {
@@ -34,6 +37,13 @@ public class ModificationService {
                     e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
+    }
+
+    public String modificationCreate(String envId, String receiptSheet, String boxId, String customerCif,
+            String customerName, String receiveDate, String registerDate, String address,
+            String modifyBy, String modifyDepartment, String reason) {
+        return modificationCreate(null, null, envId, receiptSheet, boxId, customerCif, customerName, receiveDate,
+                registerDate, address, modifyBy, modifyDepartment, reason);
     }
 
     public String modificationEdit(String modifyId, String envId, String receiptSheet, String boxId,
@@ -47,6 +57,28 @@ public class ModificationService {
             return result;
         } catch (Exception e) {
             logger.error("Error editing modification for modifyId {}: {}", modifyId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String modificationApprove(String modifyId, String phase) {
+        logger.info("Initiating modification approve for modifyId: {}, phase: {}", modifyId, phase);
+        try {
+            String result = modificationRepository.modificationApprove(modifyId, phase);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error approving modification for modifyId {}: {}", modifyId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String modificationReject(String modifyId, String phase) {
+        logger.info("Initiating modification reject for modifyId: {}, phase: {}", modifyId, phase);
+        try {
+            String result = modificationRepository.modificationReject(modifyId, phase);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error rejecting modification for modifyId {}: {}", modifyId, e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
@@ -84,11 +116,12 @@ public class ModificationService {
     }
 
     public String modificationUserLog(String modifyId, String userId, String userName, String actionType,
-            String comment, String description) {
-        logger.info("Initiating modification user log for modifyId: {}, userId: {}", modifyId, userId);
+            String comment, String description, String branchId, String unitCode) {
+        logger.info("Initiating modification user log for modifyId: {}, userId: {}, branchId: {}, unitCode: {}",
+                modifyId, userId, branchId, unitCode);
         try {
             String result = modificationRepository.modificationUserLog(modifyId, userId, userName, actionType,
-                    comment, description);
+                    comment, description, branchId, unitCode);
             return result;
         } catch (Exception e) {
             logger.error("Error creating modification user log for modifyId {}: {}", modifyId, e.getMessage());
@@ -98,12 +131,14 @@ public class ModificationService {
 
     public String collateralModificationCreate(String modifyId, String envId, String collateralId,
             String collateralNo, String collateralType, String original, String qty,
-            String amountValuation, String issuedDate, String collateralStatus, String t24CollateralId) {
+            String amountValuation, String amountValuationKhr, String issuedDate, String collateralStatus,
+            String t24CollateralId) {
         logger.info("Initiating collateral modification create for modifyId: {}, envId: {}, collateralId: {}",
                 modifyId, envId, collateralId);
         try {
             String result = modificationRepository.collateralModificationCreate(modifyId, envId, collateralId,
-                    collateralNo, collateralType, original, qty, amountValuation, issuedDate, collateralStatus,
+                    collateralNo, collateralType, original, qty, amountValuation, amountValuationKhr, issuedDate,
+                    collateralStatus,
                     t24CollateralId);
             return result;
         } catch (Exception e) {
@@ -113,21 +148,36 @@ public class ModificationService {
         }
     }
 
+    public String collateralModificationCreate(String modifyId, String envId, String collateralId,
+            String collateralNo, String collateralType, String original, String qty,
+            String amountValuation, String issuedDate, String collateralStatus, String t24CollateralId) {
+        return collateralModificationCreate(modifyId, envId, collateralId, collateralNo, collateralType, original, qty,
+                amountValuation, null, issuedDate, collateralStatus, t24CollateralId);
+    }
+
     public String collateralModificationEdit(String collateralModId, String modifyId, String envId, String collateralId,
             String collateralNo, String collateralType, String original, String qty,
-            String amountValuation, String issuedDate, String collateralStatus, String t24CollateralId, String status) {
+            String amountValuation, String amountValuationKhr, String issuedDate, String collateralStatus,
+            String t24CollateralId, String status) {
         logger.info("Initiating collateral modification edit for collateralModId: {}, modifyId: {}, envId: {}",
                 collateralModId, modifyId, envId);
         try {
             String result = modificationRepository.collateralModificationEdit(collateralModId, modifyId, envId,
-                    collateralId, collateralNo, collateralType, original, qty, amountValuation, issuedDate,
-                    collateralStatus, t24CollateralId, status);
+                    collateralId, collateralNo, collateralType, original, qty, amountValuation, amountValuationKhr,
+                    issuedDate, collateralStatus, t24CollateralId, status);
             return result;
         } catch (Exception e) {
             logger.error("Error editing collateral modification for collateralModId {}: {}", collateralModId,
                     e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
+    }
+
+    public String collateralModificationEdit(String collateralModId, String modifyId, String envId, String collateralId,
+            String collateralNo, String collateralType, String original, String qty,
+            String amountValuation, String issuedDate, String collateralStatus, String t24CollateralId, String status) {
+        return collateralModificationEdit(collateralModId, modifyId, envId, collateralId, collateralNo, collateralType,
+                original, qty, amountValuation, null, issuedDate, collateralStatus, t24CollateralId, status);
     }
 
     public Map<String, Object> getModificationById(String modifyId) {

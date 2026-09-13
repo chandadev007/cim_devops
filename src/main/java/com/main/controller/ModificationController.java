@@ -91,7 +91,8 @@ public class ModificationController {
             String modifyDepartment = data.path("modifyDepartment").asText();
             String reason = data.path("reason").asText();
 
-            String procedureResult = modificationService.modificationCreate(envId, receiptSheet, boxId, customerCif,
+            String procedureResult = modificationService.modificationCreate(branchId, unitCode, envId, receiptSheet,
+                    boxId, customerCif,
                     customerName, receiveDate, registerDate, address, modifyBy, modifyDepartment, reason);
             JsonNode procedureNode = objectMapper.readTree(procedureResult);
 
@@ -101,7 +102,8 @@ public class ModificationController {
                 return failure("The process failed to execute: " + pResult);
             }
             // create user log
-            modificationService.modificationUserLog(outId, userId, userName, ACTION_CREATE, "", "Modification Created");
+            modificationService.modificationUserLog(outId, userId, userName, ACTION_CREATE, "", "Modification Created",
+                    branchId, unitCode);
 
             // Mortgages list
             JsonNode envMortgages = data.path("mortgages");
@@ -130,6 +132,7 @@ public class ModificationController {
                     String original = collateral.path("original").asText();
                     String qty = collateral.path("qty").asText();
                     String amountValuation = collateral.path("amountValuation").asText();
+                    String amountValuationKhr = collateral.path("amountValuationKhr").asText();
                     String issuedDate = collateral.path("issuedDate").asText();
                     String collStatus = collateral.path("collStatus").asText();
                     String t24CollateralId = collateral.path("t24CollateralId").asText();
@@ -137,8 +140,8 @@ public class ModificationController {
                     System.out.println(amountValuation);
 
                     modificationService.collateralModificationCreate(outId, envId, collateralId,
-                            collateralNo, collateralType, original, qty, amountValuation, issuedDate,
-                            collStatus, t24CollateralId);
+                            collateralNo, collateralType, original, qty, amountValuation, amountValuationKhr,
+                            issuedDate, collStatus, t24CollateralId);
                 }
 
             }
@@ -179,7 +182,8 @@ public class ModificationController {
                 return failure("The process failed to execute: " + pResult);
             }
             // create user log
-            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_EDIT, "", "Modification Edited");
+            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_EDIT, "", "Modification Edited",
+                    branchId, unitCode);
 
             // Mortgages list (top-level)
             JsonNode mortgages = data.path("mortgages");
@@ -233,6 +237,246 @@ public class ModificationController {
         }
     }
 
+    // cim_604: Modification approve by ICD_Authorizer
+    public ResponseEntity<?> cim_604(JsonNode data, String branchId, String unitCode, String userId, String userName) {
+        try {
+            String modifyId = data.path("modifyId").asText();
+            String comment = data.path("comment").asText();
+            if (isBlank(modifyId)) {
+                return failure("Modify ID is required");
+            }
+            String procedureResult = modificationService.modificationApprove(modifyId, STAGE_ICD);
+            JsonNode procedureNode = objectMapper.readTree(procedureResult);
+            String pResult = procedureNode.path("p_result").asText();
+            if (!isSuccess(pResult)) {
+                return failure("The process failed to execute: " + pResult);
+            }
+            // create user log
+            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_APPROVE, comment,
+                    "Loan Authorizer approved Modification", branchId, unitCode);
+            return success();
+        } catch (Exception e) {
+            log.error("Error processing cim_604 (modification approve by ICD_Authorizer)", e);
+            return internalError();
+        }
+    }
+
+    // cim_605: Modification reject by ICD_Authorizer
+    public ResponseEntity<?> cim_605(JsonNode data, String branchId, String unitCode, String userId, String userName) {
+        try {
+            String modifyId = data.path("modifyId").asText();
+            String comment = data.path("comment").asText();
+            if (isBlank(modifyId)) {
+                return failure("Modify ID is required");
+            }
+            String procedureResult = modificationService.modificationReject(modifyId, STAGE_ICD);
+            JsonNode procedureNode = objectMapper.readTree(procedureResult);
+            String pResult = procedureNode.path("p_result").asText();
+            if (!isSuccess(pResult)) {
+                return failure("The process failed to execute: " + pResult);
+            }
+            // create user log
+            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_REJECT, comment,
+                    "Loan Authorizer rejected Modification", branchId, unitCode);
+            return success();
+        } catch (Exception e) {
+            log.error("Error processing cim_605 (modification reject by ICD_Authorizer)", e);
+            return internalError();
+        }
+    }
+
+    // cim_606: Modification checked by CMD_Inputter
+    public ResponseEntity<?> cim_606(JsonNode data, String branchId, String unitCode, String userId, String userName) {
+        try {
+            String modifyId = data.path("modifyId").asText();
+            String comment = data.path("comment").asText();
+            if (isBlank(modifyId)) {
+                return failure("Modify ID is required");
+            }
+            String procedureResult = modificationService.modificationApprove(modifyId, STAGE_CMD_INPUTTER);
+            JsonNode procedureNode = objectMapper.readTree(procedureResult);
+            String pResult = procedureNode.path("p_result").asText();
+            if (!isSuccess(pResult)) {
+                return failure("The process failed to execute: " + pResult);
+            }
+            // create user log
+            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_APPROVE, comment,
+                    "CMD Inputter checked Modification", branchId, unitCode);
+            return success();
+        } catch (Exception e) {
+            log.error("Error processing cim_606 (modification checked by CMD_Inputter)", e);
+            return internalError();
+        }
+    }
+
+    // cim_607: Modification reject by CMD_Inputter
+    public ResponseEntity<?> cim_607(JsonNode data, String branchId, String unitCode, String userId, String userName) {
+        try {
+            String modifyId = data.path("modifyId").asText();
+            String comment = data.path("comment").asText();
+            if (isBlank(modifyId)) {
+                return failure("Modify ID is required");
+            }
+            String procedureResult = modificationService.modificationReject(modifyId, STAGE_CMD_INPUTTER);
+            JsonNode procedureNode = objectMapper.readTree(procedureResult);
+            String pResult = procedureNode.path("p_result").asText();
+            if (!isSuccess(pResult)) {
+                return failure("The process failed to execute: " + pResult);
+            }
+            // create user log
+            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_REJECT, comment,
+                    "CMD Inputter rejected Modification", branchId, unitCode);
+            return success();
+        } catch (Exception e) {
+            log.error("Error processing cim_607 (modification reject by CMD_Inputter)", e);
+            return internalError();
+        }
+    }
+
+    // cim_608: Modification approve by CMD_Authorizer
+    public ResponseEntity<?> cim_608(JsonNode data, String branchId, String unitCode, String userId, String userName) {
+        try {
+            String modifyId = data.path("modifyId").asText();
+            String comment = data.path("comment").asText();
+            if (isBlank(modifyId)) {
+                return failure("Modify ID is required");
+            }
+            String procedureResult = modificationService.modificationApprove(modifyId, STAGE_CMD_AUTHORIZER);
+            JsonNode procedureNode = objectMapper.readTree(procedureResult);
+            String pResult = procedureNode.path("p_result").asText();
+            if (!isSuccess(pResult)) {
+                return failure("The process failed to execute: " + pResult);
+            }
+            // create user log
+            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_APPROVE, comment,
+                    "CMD Authorizer approved Modification", branchId, unitCode);
+            return success();
+        } catch (Exception e) {
+            log.error("Error processing cim_608 (modification approve by CMD_Authorizer)", e);
+            return internalError();
+        }
+    }
+
+    // cim_609: Modification reject by CMD_Authorizer
+    public ResponseEntity<?> cim_609(JsonNode data, String branchId, String unitCode, String userId, String userName) {
+        try {
+            String modifyId = data.path("modifyId").asText();
+            String comment = data.path("comment").asText();
+            if (isBlank(modifyId)) {
+                return failure("Modify ID is required");
+            }
+            String procedureResult = modificationService.modificationReject(modifyId, STAGE_CMD_AUTHORIZER);
+            JsonNode procedureNode = objectMapper.readTree(procedureResult);
+            String pResult = procedureNode.path("p_result").asText();
+            if (!isSuccess(pResult)) {
+                return failure("The process failed to execute: " + pResult);
+            }
+            // create user log
+            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_REJECT, comment,
+                    "CMD Authorizer rejected Modification", branchId, unitCode);
+            return success();
+        } catch (Exception e) {
+            log.error("Error processing cim_609 (modification reject by CMD_Authorizer)", e);
+            return internalError();
+        }
+    }
+
+    // cim_610: Modification approve by CSD_Inputter
+    public ResponseEntity<?> cim_610(JsonNode data, String branchId, String unitCode, String userId, String userName) {
+        try {
+            String modifyId = data.path("modifyId").asText();
+            String comment = data.path("comment").asText();
+            if (isBlank(modifyId)) {
+                return failure("Modify ID is required");
+            }
+            String procedureResult = modificationService.modificationApprove(modifyId, STAGE_CSD_INPUTTER);
+            JsonNode procedureNode = objectMapper.readTree(procedureResult);
+            String pResult = procedureNode.path("p_result").asText();
+            if (!isSuccess(pResult)) {
+                return failure("The process failed to execute: " + pResult);
+            }
+            // create user log
+            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_APPROVE, comment,
+                    "CSD Inputter checked Modification", branchId, unitCode);
+            return success();
+        } catch (Exception e) {
+            log.error("Error processing cim_610 (modification checked by CSD_Inputter)", e);
+            return internalError();
+        }
+    }
+
+    // cim_611: Modification reject by CSD_Inputter
+    public ResponseEntity<?> cim_611(JsonNode data, String branchId, String unitCode, String userId, String userName) {
+        try {
+            String modifyId = data.path("modifyId").asText();
+            String comment = data.path("comment").asText();
+            if (isBlank(modifyId)) {
+                return failure("Modify ID is required");
+            }
+            String procedureResult = modificationService.modificationReject(modifyId, STAGE_CSD_INPUTTER);
+            JsonNode procedureNode = objectMapper.readTree(procedureResult);
+            String pResult = procedureNode.path("p_result").asText();
+            if (!isSuccess(pResult)) {
+                return failure("The process failed to execute: " + pResult);
+            }
+            // create user log
+            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_REJECT, comment,
+                    "CSD Inputter rejected Modification", branchId, unitCode);
+            return success();
+        } catch (Exception e) {
+            log.error("Error processing cim_611 (modification reject by CSD_Inputter)", e);
+            return internalError();
+        }
+    }
+
+    // cim_612: Modification approve by CSD_Authorizer
+    public ResponseEntity<?> cim_612(JsonNode data, String branchId, String unitCode, String userId, String userName) {
+        try {
+            String modifyId = data.path("modifyId").asText();
+            String comment = data.path("comment").asText();
+            if (isBlank(modifyId)) {
+                return failure("Modify ID is required");
+            }
+            String procedureResult = modificationService.modificationApprove(modifyId, STAGE_CSD_AUTHORIZER);
+            JsonNode procedureNode = objectMapper.readTree(procedureResult);
+            String pResult = procedureNode.path("p_result").asText();
+            if (!isSuccess(pResult)) {
+                return failure("The process failed to execute: " + pResult);
+            }
+            // create user log
+            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_APPROVE, comment,
+                    "CSD Authorizer approved Modification", branchId, unitCode);
+            return success();
+        } catch (Exception e) {
+            log.error("Error processing cim_612 (modification approve by CSD_Authorizer)", e);
+            return internalError();
+        }
+    }
+
+    // cim_613: Modification reject by CSD_Authorizer
+    public ResponseEntity<?> cim_613(JsonNode data, String branchId, String unitCode, String userId, String userName) {
+        try {
+            String modifyId = data.path("modifyId").asText();
+            String comment = data.path("comment").asText();
+            if (isBlank(modifyId)) {
+                return failure("Modify ID is required");
+            }
+            String procedureResult = modificationService.modificationReject(modifyId, STAGE_CSD_AUTHORIZER);
+            JsonNode procedureNode = objectMapper.readTree(procedureResult);
+            String pResult = procedureNode.path("p_result").asText();
+            if (!isSuccess(pResult)) {
+                return failure("The process failed to execute: " + pResult);
+            }
+            // create user log
+            modificationService.modificationUserLog(modifyId, userId, userName, ACTION_REJECT, comment,
+                    "CSD Authorizer rejected Modification", branchId, unitCode);
+            return success();
+        } catch (Exception e) {
+            log.error("Error processing cim_613 (modification reject by CSD_Authorizer)", e);
+            return internalError();
+        }
+    }
+
     private void updateMortgageItem(JsonNode mortgage, String modifyId, String envId) {
         String mortgageModId = mortgage.path("mortgageModId").asText();
         String mortgageId = mortgage.path("mortgageId").asText();
@@ -257,6 +501,7 @@ public class ModificationController {
         String original = collateral.path("original").asText();
         String qty = collateral.path("qty").asText();
         String amountValuation = collateral.path("amountValuation").asText();
+        String amountValuationKhr = collateral.path("amountValuationKhr").asText();
         String issuedDate = collateral.path("issuedDate").asText();
         String collateralStatus = collateral.has("collateralStatus")
                 ? collateral.path("collateralStatus").asText()
@@ -265,7 +510,8 @@ public class ModificationController {
         String status = collateral.path("status").asText();
 
         modificationService.collateralModificationEdit(collateralModId, modifyId, envId,
-                collateralId, collateralNo, collateralType, original, qty, amountValuation, issuedDate,
+                collateralId, collateralNo, collateralType, original, qty, amountValuation, amountValuationKhr,
+                issuedDate,
                 collateralStatus, t24CollateralId, status);
     }
 

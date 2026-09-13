@@ -72,7 +72,8 @@ public class StockCycleController {
                 }
             }
             // user log
-            stockCycleService.cycleUserLog(outId, userId, userName, ACTION_CREATE_UPDATE, "", "Stock Cycle Created");
+            stockCycleService.cycleUserLog(outId, userId, userName, ACTION_CREATE_UPDATE, "", "Stock Cycle Created",
+                    branchId, unitCode);
 
             return success();
         } catch (Exception e) {
@@ -82,7 +83,7 @@ public class StockCycleController {
     }
 
     // cim_302: Cycle Edit
-    public ResponseEntity<?> cim_302(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_302(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String id = data.path("cycleId").asText();
             String startDate = data.path("startDate").asText();
@@ -123,7 +124,8 @@ public class StockCycleController {
             }
 
             // user log
-            stockCycleService.cycleUserLog(id, userId, userName, ACTION_CREATE_UPDATE, "", "Stock Cycle Updated");
+            stockCycleService.cycleUserLog(id, userId, userName, ACTION_CREATE_UPDATE, "", "Stock Cycle Updated",
+                    branchId, unitCode);
 
             return success();
         } catch (Exception e) {
@@ -182,7 +184,7 @@ public class StockCycleController {
     }
 
     // cim_305: Cycle Approve
-    public ResponseEntity<?> cim_305(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_305(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String cycleId = data.path("cycleId").asText();
             String comment = data.path("comment").asText();
@@ -198,7 +200,8 @@ public class StockCycleController {
             }
 
             // user log
-            stockCycleService.cycleUserLog(cycleId, userId, userName, ACTION_APPROVE, comment, "Stock Cycle Approved");
+            stockCycleService.cycleUserLog(cycleId, userId, userName, ACTION_APPROVE, comment, "Stock Cycle Approved",
+                    branchId, unitCode);
 
             return success();
         } catch (Exception e) {
@@ -208,7 +211,7 @@ public class StockCycleController {
     }
 
     // cim_306: Cycle Reject
-    public ResponseEntity<?> cim_306(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_306(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String cycleId = data.path("cycleId").asText();
             String comment = data.path("comment").asText();
@@ -224,7 +227,8 @@ public class StockCycleController {
             }
 
             // user log
-            stockCycleService.cycleUserLog(cycleId, userId, userName, ACTION_REJECT, comment, "Stock Cycle Rejected");
+            stockCycleService.cycleUserLog(cycleId, userId, userName, ACTION_REJECT, comment, "Stock Cycle Rejected",
+                    branchId, unitCode);
 
             return success();
         } catch (Exception e) {

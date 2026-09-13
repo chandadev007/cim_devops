@@ -34,6 +34,8 @@ public class ModificationRepository {
 
     private SimpleJdbcCall modificationCreateCall;
     private SimpleJdbcCall modificationEditCall;
+    private SimpleJdbcCall modificationApproveCall;
+    private SimpleJdbcCall modificationRejectCall;
     private SimpleJdbcCall mortgageModificationCreateCall;
     private SimpleJdbcCall modificationUserLogCall;
     private SimpleJdbcCall collateralModificationCreateCall;
@@ -49,6 +51,8 @@ public class ModificationRepository {
     private void init() {
         this.modificationCreateCall = modificationCreateCall("MODIFICATION_CREATE");
         this.modificationEditCall = modificationEditCall("MODIFICATION_EDIT");
+        this.modificationApproveCall = modificationApproveCall("MODIFICATION_APPROVE");
+        this.modificationRejectCall = modificationRejectCall("MODIFICATION_REJECT");
         this.mortgageModificationCreateCall = mortgageModificationCreateCall("MORTGAGE_MOFICATION_CREATE");
         this.modificationUserLogCall = modificationUserLogCall("MODIFICATION_USER_LOG");
         this.collateralModificationCreateCall = collateralModificationCreateCall("COLLATERAL_MODIFICATION_CREATE");
@@ -62,6 +66,8 @@ public class ModificationRepository {
                 .withCatalogName(catalogName)
                 .withProcedureName(procedureName)
                 .declareParameters(
+                        new SqlParameter("IN_BRANCH_ID", Types.VARCHAR),
+                        new SqlParameter("IN_UNIT_CODE", Types.VARCHAR),
                         new SqlParameter("IN_ENV_ID", Types.VARCHAR),
                         new SqlParameter("IN_RECEIPT_SHEET", Types.VARCHAR),
                         new SqlParameter("IN_BOX_ID", Types.VARCHAR),
@@ -95,6 +101,28 @@ public class ModificationRepository {
                         new SqlParameter("IN_MODIFY_BY", Types.VARCHAR),
                         new SqlParameter("IN_MODIFY_DEPARTMENT", Types.VARCHAR),
                         new SqlParameter("IN_REASON", Types.NVARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall modificationApproveCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_MODIFY_ID", Types.VARCHAR),
+                        new SqlParameter("IN_PHASE", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall modificationRejectCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_MODIFY_ID", Types.VARCHAR),
+                        new SqlParameter("IN_PHASE", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
@@ -150,6 +178,8 @@ public class ModificationRepository {
                         new SqlParameter("IN_ACTION_TYPE", Types.VARCHAR),
                         new SqlParameter("IN_COMMENT", Types.NVARCHAR),
                         new SqlParameter("IN_DESCRIPTION", Types.VARCHAR),
+                        new SqlParameter("IN_BRANCH_ID", Types.VARCHAR),
+                        new SqlParameter("IN_UNIT_CODE", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
@@ -167,6 +197,7 @@ public class ModificationRepository {
                         new SqlParameter("IN_ORIGINAL", Types.VARCHAR),
                         new SqlParameter("IN_QTY", Types.VARCHAR),
                         new SqlParameter("IN_AMOUNT_VALUATION", Types.VARCHAR),
+                        new SqlParameter("IN_AMOUNT_VALUATION_KHR", Types.VARCHAR),
                         new SqlParameter("IN_ISSUED_DATE", Types.VARCHAR),
                         new SqlParameter("IN_COLLATERAL_STATUS", Types.VARCHAR),
                         new SqlParameter("IN_T24_COLLATERAL_ID", Types.VARCHAR),
@@ -188,6 +219,7 @@ public class ModificationRepository {
                         new SqlParameter("IN_ORIGINAL", Types.VARCHAR),
                         new SqlParameter("IN_QTY", Types.VARCHAR),
                         new SqlParameter("IN_AMOUNT_VALUATION", Types.VARCHAR),
+                        new SqlParameter("IN_AMOUNT_VALUATION_KHR", Types.VARCHAR),
                         new SqlParameter("IN_ISSUED_DATE", Types.VARCHAR),
                         new SqlParameter("IN_COLLATERAL_STATUS", Types.VARCHAR),
                         new SqlParameter("IN_T24_COLLATERAL_ID", Types.VARCHAR),
@@ -199,10 +231,13 @@ public class ModificationRepository {
         return jdbcTemplate;
     }
 
-    public String modificationCreate(String envId, String receiptSheet, String boxId, String customerCif,
+    public String modificationCreate(String branchId, String unitCode, String envId, String receiptSheet, String boxId,
+            String customerCif,
             String customerName, String receiveDate, String registerDate, String address,
             String modifyBy, String modifyDepartment, String reason) {
         SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_BRANCH_ID", branchId)
+                .addValue("IN_UNIT_CODE", unitCode)
                 .addValue("IN_ENV_ID", envId)
                 .addValue("IN_RECEIPT_SHEET", receiptSheet)
                 .addValue("IN_BOX_ID", boxId)
@@ -228,6 +263,13 @@ public class ModificationRepository {
         }
     }
 
+    public String modificationCreate(String envId, String receiptSheet, String boxId, String customerCif,
+            String customerName, String receiveDate, String registerDate, String address,
+            String modifyBy, String modifyDepartment, String reason) {
+        return modificationCreate(null, null, envId, receiptSheet, boxId, customerCif, customerName, receiveDate,
+                registerDate, address, modifyBy, modifyDepartment, reason);
+    }
+
     public String modificationEdit(String modifyId, String envId, String receiptSheet, String boxId,
             String customerCif, String customerName, String receiveDate, String registerDate,
             String address, String modifyBy, String modifyDepartment, String reason) {
@@ -248,6 +290,40 @@ public class ModificationRepository {
         Map<String, Object> responseMap = new HashMap<>();
         try {
             Map<String, Object> out = modificationEditCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String modificationApprove(String modifyId, String phase) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_MODIFY_ID", modifyId)
+                .addValue("IN_PHASE", phase);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = modificationApproveCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String modificationReject(String modifyId, String phase) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_MODIFY_ID", modifyId)
+                .addValue("IN_PHASE", phase);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = modificationRejectCall.execute(in);
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
@@ -286,14 +362,16 @@ public class ModificationRepository {
     }
 
     public String modificationUserLog(String modifyId, String userId, String userName, String actionType,
-            String comment, String description) {
+            String comment, String description, String branchId, String unitCode) {
         SqlParameterSource in = new MapSqlParameterSource()
                 .addValue("IN_MODIFY_ID", modifyId)
                 .addValue("IN_USER_ID", userId)
                 .addValue("IN_USER_NAME", userName)
                 .addValue("IN_ACTION_TYPE", actionType)
                 .addValue("IN_COMMENT", comment)
-                .addValue("IN_DESCRIPTION", description);
+                .addValue("IN_DESCRIPTION", description)
+                .addValue("IN_BRANCH_ID", branchId)
+                .addValue("IN_UNIT_CODE", unitCode);
 
         Map<String, Object> responseMap = new HashMap<>();
         try {
@@ -309,7 +387,8 @@ public class ModificationRepository {
 
     public String collateralModificationCreate(String modifyId, String envId, String collateralId,
             String collateralNo, String collateralType, String original, String qty,
-            String amountValuation, String issuedDate, String collateralStatus, String t24CollateralId) {
+            String amountValuation, String amountValuationKhr, String issuedDate, String collateralStatus,
+            String t24CollateralId) {
         SqlParameterSource in = new MapSqlParameterSource()
                 .addValue("IN_MODIFY_ID", modifyId)
                 .addValue("IN_ENV_ID", envId)
@@ -319,6 +398,7 @@ public class ModificationRepository {
                 .addValue("IN_ORIGINAL", original)
                 .addValue("IN_QTY", qty)
                 .addValue("IN_AMOUNT_VALUATION", amountValuation)
+                .addValue("IN_AMOUNT_VALUATION_KHR", amountValuationKhr)
                 .addValue("IN_ISSUED_DATE", issuedDate)
                 .addValue("IN_COLLATERAL_STATUS", collateralStatus)
                 .addValue("IN_T24_COLLATERAL_ID", t24CollateralId);
@@ -366,7 +446,8 @@ public class ModificationRepository {
 
     public String collateralModificationEdit(String collateralModId, String modifyId, String envId, String collateralId,
             String collateralNo, String collateralType, String original, String qty,
-            String amountValuation, String issuedDate, String collateralStatus, String t24CollateralId, String status) {
+            String amountValuation, String amountValuationKhr, String issuedDate, String collateralStatus,
+            String t24CollateralId, String status) {
         SqlParameterSource in = new MapSqlParameterSource()
                 .addValue("IN_COLLATERAL_MOD_ID", collateralModId)
                 .addValue("IN_MODIFY_ID", modifyId)
@@ -377,6 +458,7 @@ public class ModificationRepository {
                 .addValue("IN_ORIGINAL", original)
                 .addValue("IN_QTY", qty)
                 .addValue("IN_AMOUNT_VALUATION", amountValuation)
+                .addValue("IN_AMOUNT_VALUATION_KHR", amountValuationKhr)
                 .addValue("IN_ISSUED_DATE", issuedDate)
                 .addValue("IN_COLLATERAL_STATUS", collateralStatus)
                 .addValue("IN_T24_COLLATERAL_ID", t24CollateralId)
@@ -460,7 +542,7 @@ public class ModificationRepository {
 
     public List<Map<String, Object>> getCollateralModificationByModifyId(String modifyId) {
         String sql = "SELECT T.COLLATERAL_MOD_ID, T.COLLATERAL_ID, T.COLLATERAL_NO, T.COLLATERAL_TYPE, \r\n" + //
-                "       T.ORIGINAL, T.QTY, T.AMOUNT_VALUATION, \r\n" + //
+                "       T.ORIGINAL, T.QTY, T.AMOUNT_VALUATION, T.AMOUNT_VALUATION_KHR, \r\n" + //
                 "       TO_CHAR(T.ISSUED_DATE, 'YYYY-MM-DD') AS ISSUED_DATE, \r\n" + //
                 "       T.T24_COLLATERAL_ID, T.COLLATERAL_STATUS\r\n" + //
                 "FROM CIM_COLLATERAL_MODIFICATION T \r\n" + //
@@ -476,6 +558,7 @@ public class ModificationRepository {
             collateral.put("original", rs.getString("ORIGINAL"));
             collateral.put("qty", rs.getString("QTY"));
             collateral.put("amountValuation", rs.getString("AMOUNT_VALUATION"));
+            collateral.put("amountValuationKhr", rs.getString("AMOUNT_VALUATION_KHR"));
             collateral.put("issuedDate", rs.getString("ISSUED_DATE"));
             collateral.put("collStatus", rs.getString("COLLATERAL_STATUS"));
             collateral.put("t24CollateralId", rs.getString("T24_COLLATERAL_ID"));

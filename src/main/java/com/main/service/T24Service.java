@@ -19,4 +19,8 @@ public class T24Service {
     public List<Map<String, String>> getCifInfo(String cif) {
         return t24.getCifInfo(cif);
     }
+
+    public List<Map<String, Object>> getCollateralListFromT24() {
+        return t24.getCollateralListFromT24();
+    }
 }

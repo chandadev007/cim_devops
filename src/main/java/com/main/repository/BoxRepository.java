@@ -76,6 +76,8 @@ public class BoxRepository {
                         new SqlParameter("IN_ACTION_TYPE", Types.VARCHAR),
                         new SqlParameter("IN_COMMENT", Types.NVARCHAR),
                         new SqlParameter("IN_DESCRIPTION", Types.VARCHAR),
+                        new SqlParameter("IN_BRANCH_ID", Types.VARCHAR),
+                        new SqlParameter("IN_UNIT_CODE", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
@@ -118,14 +120,16 @@ public class BoxRepository {
     }
 
     public String boxUserLog(String boxId, String userId, String userName, String actionType, String comment,
-            String description) {
+            String description, String branchId, String unitCode) {
         SqlParameterSource in = new MapSqlParameterSource()
                 .addValue("IN_BOX_ID", boxId)
                 .addValue("IN_USER_ID", userId)
                 .addValue("IN_USER_NAME", userName)
                 .addValue("IN_ACTION_TYPE", actionType)
                 .addValue("IN_COMMENT", comment)
-                .addValue("IN_DESCRIPTION", description);
+                .addValue("IN_DESCRIPTION", description)
+                .addValue("IN_BRANCH_ID", branchId)
+                .addValue("IN_UNIT_CODE", unitCode);
 
         Map<String, Object> responseMap = new HashMap<>();
         try {
@@ -137,6 +141,11 @@ public class BoxRepository {
             return String.format("{\"p_result\": \"exception: %s\"}",
                     e.getMessage().replace("\"", "\\\""));
         }
+    }
+
+    public String boxUserLog(String boxId, String userId, String userName, String actionType, String comment,
+            String description) {
+        return boxUserLog(boxId, userId, userName, actionType, comment, description, null, null);
     }
 
     public String boxUpdate(String boxId, String vault, String capacity, String noted) {

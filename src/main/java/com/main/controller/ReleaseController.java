@@ -64,7 +64,8 @@ public class ReleaseController {
                 return failure("The process failed to execute: " + pResult);
             }
             // create user log
-            releaseService.releaseUserLog(outId, userId, userName, ACTION_CREATE, "", "Release Created");
+            releaseService.releaseUserLog(outId, userId, userName, ACTION_CREATE, "", "Release Created", branchId,
+                    unitCode);
 
             // release item
             JsonNode envelopes = data.path("envelopes");
@@ -169,7 +170,8 @@ public class ReleaseController {
                 return failure("The process failed to execute: " + pResult);
             }
             // create user log
-            releaseService.releaseUserLog(releaseId, userId, userName, ACTION_EDIT, "", "Release Edited");
+            releaseService.releaseUserLog(releaseId, userId, userName, ACTION_EDIT, "", "Release Edited", branchId,
+                    unitCode);
 
             // release item
             JsonNode envelopes = data.path("envelopes");
@@ -212,7 +214,7 @@ public class ReleaseController {
     }
 
     // cim_504: Release approve by ICD_Authorizer
-    public ResponseEntity<?> cim_504(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_504(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String releaseId = data.path("releaseId").asText();
             String comment = data.path("comment").asText();
@@ -227,7 +229,7 @@ public class ReleaseController {
             }
             // create user log
             releaseService.releaseUserLog(releaseId, userId, userName, ACTION_APPROVE, comment,
-                    "Loan Authorizer approved Release");
+                    "Loan Authorizer approved Release", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_504 (release approve by ICD_Authorizer)", e);
@@ -236,7 +238,7 @@ public class ReleaseController {
     }
 
     // cim_505: Release reject by ICD_Authorizer
-    public ResponseEntity<?> cim_505(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_505(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String releaseId = data.path("releaseId").asText();
             String comment = data.path("comment").asText();
@@ -251,7 +253,7 @@ public class ReleaseController {
             }
             // create user log
             releaseService.releaseUserLog(releaseId, userId, userName, ACTION_REJECT, comment,
-                    "Loan Authorizer rejected Release");
+                    "Loan Authorizer rejected Release", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_505 (release reject by ICD_Authorizer)", e);
@@ -260,7 +262,7 @@ public class ReleaseController {
     }
 
     // cim_506: Release approve by CMD_Inputter
-    public ResponseEntity<?> cim_506(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_506(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String releaseId = data.path("releaseId").asText();
             String comment = data.path("comment").asText();
@@ -275,7 +277,7 @@ public class ReleaseController {
             }
             // create user log
             releaseService.releaseUserLog(releaseId, userId, userName, ACTION_APPROVE, comment,
-                    "CMD Inputter checked Release");
+                    "CMD Inputter checked Release", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_506 (release checked by CMD_Inputter)", e);
@@ -284,7 +286,7 @@ public class ReleaseController {
     }
 
     // cim_507: Release reject by CMD_Inputter
-    public ResponseEntity<?> cim_507(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_507(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String releaseId = data.path("releaseId").asText();
             String comment = data.path("comment").asText();
@@ -299,7 +301,7 @@ public class ReleaseController {
             }
             // create user log
             releaseService.releaseUserLog(releaseId, userId, userName, ACTION_REJECT, comment,
-                    "CMD Inputter rejected Release");
+                    "CMD Inputter rejected Release", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_507 (release reject by CMD_Inputter)", e);
@@ -308,7 +310,7 @@ public class ReleaseController {
     }
 
     // cim_508: Release approve by CMD_Authorizer
-    public ResponseEntity<?> cim_508(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_508(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String releaseId = data.path("releaseId").asText();
             String comment = data.path("comment").asText();
@@ -323,7 +325,7 @@ public class ReleaseController {
             }
             // create user log
             releaseService.releaseUserLog(releaseId, userId, userName, ACTION_APPROVE, comment,
-                    "CMD Authorizer approved Release");
+                    "CMD Authorizer approved Release", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_508 (release approve by CMD_Authorizer)", e);
@@ -332,7 +334,7 @@ public class ReleaseController {
     }
 
     // cim_509: Release reject by CMD_Authorizer
-    public ResponseEntity<?> cim_509(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_509(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String releaseId = data.path("releaseId").asText();
             String comment = data.path("comment").asText();
@@ -347,7 +349,7 @@ public class ReleaseController {
             }
             // create user log
             releaseService.releaseUserLog(releaseId, userId, userName, ACTION_REJECT, comment,
-                    "CMD Authorizer rejected Release");
+                    "CMD Authorizer rejected Release", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_509 (release reject by CMD_Authorizer)", e);
@@ -356,7 +358,7 @@ public class ReleaseController {
     }
 
     // cim_510: Release approve by CSD_Inputter
-    public ResponseEntity<?> cim_510(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_510(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String releaseId = data.path("releaseId").asText();
             String comment = data.path("comment").asText();
@@ -371,7 +373,7 @@ public class ReleaseController {
             }
             // create user log
             releaseService.releaseUserLog(releaseId, userId, userName, ACTION_APPROVE, comment,
-                    "CSD Inputter checked Release");
+                    "CSD Inputter checked Release", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_510 (release checked by CSD_Inputter)", e);
@@ -380,7 +382,7 @@ public class ReleaseController {
     }
 
     // cim_511: Release reject by CSD_Inputter
-    public ResponseEntity<?> cim_511(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_511(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String releaseId = data.path("releaseId").asText();
             String comment = data.path("comment").asText();
@@ -395,7 +397,7 @@ public class ReleaseController {
             }
             // create user log
             releaseService.releaseUserLog(releaseId, userId, userName, ACTION_REJECT, comment,
-                    "CSD Inputter rejected Release");
+                    "CSD Inputter rejected Release", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_511 (release reject by CSD_Inputter)", e);
@@ -404,7 +406,7 @@ public class ReleaseController {
     }
 
     // cim_512: Release approve by CSD_Authorizer
-    public ResponseEntity<?> cim_512(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_512(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String releaseId = data.path("releaseId").asText();
             String comment = data.path("comment").asText();
@@ -419,7 +421,7 @@ public class ReleaseController {
             }
             // create user log
             releaseService.releaseUserLog(releaseId, userId, userName, ACTION_APPROVE, comment,
-                    "CSD Authorizer approved Release");
+                    "CSD Authorizer approved Release", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_512 (release approve by CSD_Authorizer)", e);
@@ -428,7 +430,7 @@ public class ReleaseController {
     }
 
     // cim_513: Release reject by CSD_Authorizer
-    public ResponseEntity<?> cim_513(JsonNode data, String userId, String userName) {
+    public ResponseEntity<?> cim_513(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
             String releaseId = data.path("releaseId").asText();
             String comment = data.path("comment").asText();
@@ -443,7 +445,7 @@ public class ReleaseController {
             }
             // create user log
             releaseService.releaseUserLog(releaseId, userId, userName, ACTION_REJECT, comment,
-                    "CSD Authorizer rejected Release");
+                    "CSD Authorizer rejected Release", branchId, unitCode);
             return success();
         } catch (Exception e) {
             log.error("Error processing cim_513 (release reject by CSD_Authorizer)", e);

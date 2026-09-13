@@ -53,7 +53,7 @@ public class BoxController {
             }
 
             // user log
-            boxService.boxUserLog(outId, userId, userName, ACTION_CREATE_UPDATE, "", "Box Created");
+            boxService.boxUserLog(outId, userId, userName, ACTION_CREATE_UPDATE, "", "Box Created", branchId, unitCode);
 
             return success();
         } catch (Exception e) {
@@ -79,7 +79,7 @@ public class BoxController {
             }
 
             // user log
-            boxService.boxUserLog(boxId, userId, userName, ACTION_CREATE_UPDATE, "", "Box Updated");
+            boxService.boxUserLog(boxId, userId, userName, ACTION_CREATE_UPDATE, "", "Box Updated", branchId, unitCode);
 
             return success();
         } catch (Exception e) {

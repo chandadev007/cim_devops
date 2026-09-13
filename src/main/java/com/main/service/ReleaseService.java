@@ -37,7 +37,8 @@ public class ReleaseService {
 
     public String releaseEdit(String releaseId, String branchId, String unit, String reason, String releaseDate,
             String customerCif, String releaseType) {
-        logger.info("Initiating release edit for releaseId: {}, branchId: {}, unit: {}, customerCif: {}, releaseType: {}",
+        logger.info(
+                "Initiating release edit for releaseId: {}, branchId: {}, unit: {}, customerCif: {}, releaseType: {}",
                 releaseId, branchId, unit, customerCif, releaseType);
         try {
             String result = releaseRepository.releaseEdit(releaseId, branchId, unit, reason, releaseDate,
@@ -72,11 +73,12 @@ public class ReleaseService {
     }
 
     public String releaseUserLog(String releaseId, String userId, String userName, String actionType, String comment,
-            String description) {
-        logger.info("Initiating release user log for releaseId: {}, userId: {}", releaseId, userId);
+            String description, String branchId, String unitCode) {
+        logger.info("Initiating release user log for releaseId: {}, userId: {}, branchId: {}, unitCode: {}", releaseId,
+                userId, branchId, unitCode);
         try {
             String result = releaseRepository.releaseUserLog(releaseId, userId, userName, actionType, comment,
-                    description);
+                    description, branchId, unitCode);
             return result;
         } catch (Exception e) {
             logger.error("Error creating release user log for releaseId {}: {}", releaseId, e.getMessage());

@@ -7,10 +7,19 @@ public class Collateral {
     private String original;
     private String qty;
     private String amountValuation;
+    private String amountValuationKhr;
     private String issuedDate;
     private String collStatus;
     private String status;
     private String t24CollateralId;
+
+    public String getAmountValuationKhr() {
+        return amountValuationKhr;
+    }
+
+    public void setAmountValuationKhr(String amountValuationKhr) {
+        this.amountValuationKhr = amountValuationKhr;
+    }
 
     public String getT24CollateralId() {
         return t24CollateralId;

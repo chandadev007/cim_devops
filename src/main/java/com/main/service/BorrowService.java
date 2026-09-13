@@ -45,11 +45,12 @@ public class BorrowService {
     }
 
     public String borrowUserLog(String borrowId, String userId, String userName, String actionType, String comment,
-            String description) {
-        logger.info("Initiating borrow user log for borrowId: {}, userId: {}", borrowId, userId);
+            String description, String branchId, String unitCode) {
+        logger.info("Initiating borrow user log for borrowId: {}, userId: {}, branchId: {}, unitCode: {}", borrowId,
+                userId, branchId, unitCode);
         try {
             String result = borrowRepository.borrowUserLog(borrowId, userId, userName, actionType, comment,
-                    description);
+                    description, branchId, unitCode);
             return result;
         } catch (Exception e) {
             logger.error("Error creating borrow user log for borrowId {}: {}", borrowId, e.getMessage());
