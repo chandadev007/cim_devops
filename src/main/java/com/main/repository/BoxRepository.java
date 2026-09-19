@@ -172,7 +172,8 @@ public class BoxRepository {
                 "       T.STATUS, T.QR_CODE, \r\n" + //
                 "       T.CAPACITY, \r\n" + //
                 "       (SELECT BRANCH_NAME FROM CIM_BRANCH WHERE BRANCH_ID = T.BRANCH_ID) AS BRANCH_NAME, \r\n" + //
-                "       (SELECT COUNT(*) FROM CIM_ENVELOPE WHERE BOX_ID = T.BOX_ID) AS STORED_ENVELOPE \r\n" + //
+                "       (SELECT COUNT(*) FROM CIM_ENVELOPE WHERE BOX_ID = T.BOX_ID AND STATUS IN (10, 12)) AS STORED_ENVELOPE \r\n"
+                + //
                 "FROM CIM_BOX T \r\n" + //
                 "WHERE T.BOX_ID = ?";
 
@@ -201,7 +202,8 @@ public class BoxRepository {
                 "       T.STATUS, T.QR_CODE,\r\n" + //
                 "       T.CAPACITY, \r\n" + //
                 "       (SELECT BRANCH_NAME FROM CIM_BRANCH WHERE BRANCH_ID = T.BRANCH_ID) AS BRANCH_NAME, \r\n" + //
-                "       (SELECT COUNT(*) FROM CIM_ENVELOPE WHERE BOX_ID = T.BOX_ID) AS STORED_ENVELOPE \r\n" + //
+                "       (SELECT COUNT(*) FROM CIM_ENVELOPE WHERE BOX_ID = T.BOX_ID AND STATUS IN (10, 12)) AS STORED_ENVELOPE \r\n"
+                + //
                 "FROM CIM_BOX T\r\n" + //
                 "WHERE 1 = 1\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR ((UPPER(T.BOX_NO) LIKE '%' || UPPER(?) || '%') \r\n" + //

@@ -237,6 +237,32 @@ public class StockCycleController {
         }
     }
 
+    // cim_307: List envelope by box id
+    public ResponseEntity<?> cim_307(JsonNode data) {
+        try {
+            String cycleId = data.path("cycleId").asText();
+            String boxId = data.path("boxId").asText();
+            int page = data.path("pageIndex").asInt(1);
+            int size = data.path("pageSize").asInt(10);
+
+            if (isBlank(cycleId) || isBlank(boxId))
+                return failure("Cycle id and box id are required");
+
+            List<Map<String, Object>> listEnvelopByBoxCycle = stockCycleService.getListEnvelopByBoxCycle(page, size,
+                    cycleId, boxId);
+            int count = stockCycleService.countListEnvelopByBoxCycle(cycleId, boxId);
+
+            TemplateResponseWithPagination<List<Map<String, Object>>> response = buildPagedResponse(
+                    listEnvelopByBoxCycle,
+                    count, page, size, "List envelop by box cycle retrieved successfully");
+
+            return ok(response);
+        } catch (Exception e) {
+            logger.error("Error processing cim_307 (list envelop by box id)", e);
+            return internalError();
+        }
+    }
+
     private <T> TemplateResponseWithPagination<T> buildPagedResponse(T data, int count,
             int page, int size, String message) {
 

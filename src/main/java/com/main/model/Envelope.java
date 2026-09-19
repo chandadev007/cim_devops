@@ -19,6 +19,7 @@ public class Envelope {
     private String boxNo;
     private String receiptSheet;
     private String type;
+    private String qrContent;
 
     private String submittedDate;
     private String actionBy;
@@ -202,6 +203,14 @@ public class Envelope {
 
     public void setEnvId(String envId) {
         this.envId = envId;
+    }
+
+    public String getQrContent() {
+        return qrContent;
+    }
+
+    public void setQrContent(String qrContent) {
+        this.qrContent = qrContent;
     }
 
 }

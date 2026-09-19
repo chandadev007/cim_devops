@@ -25,19 +25,22 @@ public class Utilities {
     }
 
     public String tokenSpliting(String authorizationHeader) {
-
-        String jwt = "";
-        String[] temp = authorizationHeader.split(" ");
-        if (authorizationHeader.contains("Bearer")) {
-            for (int i = 0; i < temp.length; i++) {
-                if (temp[i].equals("Bearer")) {
-                    jwt = temp[i + 1].split("\r\n")[0].trim();
-                    break;
+        try {
+            String jwt = "";
+            String[] temp = authorizationHeader.split(" ");
+            if (authorizationHeader.contains("Bearer")) {
+                for (int i = 0; i < temp.length; i++) {
+                    if (temp[i].equals("Bearer")) {
+                        jwt = temp[i + 1].split("\r\n")[0].trim();
+                        break;
+                    }
                 }
+            } else {
+                jwt = "";
             }
-        } else {
-            jwt = "";
+            return jwt;
+        } catch (Exception e) {
+            return "";
         }
-        return jwt;
     }
 }

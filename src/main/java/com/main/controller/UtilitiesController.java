@@ -185,7 +185,7 @@ public class UtilitiesController {
         }
     }
 
-    // cim_008: get list envelope by cif
+    // cim_008: get list envelope by cif for borrow
     public ResponseEntity<?> cim_008(JsonNode data) {
         try {
             String cif = data.path("customerCif").asText();

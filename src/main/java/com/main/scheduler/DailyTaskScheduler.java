@@ -29,7 +29,7 @@ public class DailyTaskScheduler {
     }
 
     // Runs every day at 6:00:00 AM
-    @Scheduled(cron = "0 02 15 * * ?", zone = "Asia/Phnom_Penh")
+    @Scheduled(cron = "0 0 6 * * ?", zone = "Asia/Phnom_Penh")
     public void runDaily() {
         logger.info("Daily scheduled task started at 6:00 AM");
         try {

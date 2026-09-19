@@ -80,6 +80,25 @@ public class AppManagementGateWay {
         }
     }
 
+    public String getUserInfoByUserId(String userId) {
+        if (userId == null || userId.isEmpty()) {
+            return utilities.buildErrorJson("User ID is missing");
+        }
+
+        try {
+            JsonNode resoNode = mapper.readTree(appManagementClient
+                    .doProcess(mapper.writeValueAsString(Map.of("messageId", "04", "userId", userId))));
+
+            return mapper.writeValueAsString(resoNode);
+        } catch (feign.RetryableException e) {
+            return utilities.buildErrorJson("App management gateway unavailable/timeout: " + e.getMessage());
+        } catch (feign.FeignException.InternalServerError e) {
+            return utilities.buildErrorJson("App management gateway internal server error: " + e.getMessage());
+        } catch (Exception e) {
+            return utilities.buildErrorJson("App management gateway error: " + e.getMessage());
+        }
+    }
+
     public String getListStaffByUnit(String unitCode) {
         if (unitCode == null || unitCode.isEmpty()) {
             return utilities.buildErrorJson("Unit is missing");

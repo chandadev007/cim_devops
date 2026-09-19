@@ -86,6 +86,7 @@ public class BaseApiController {
         private final ReleaseController releaseController;
         private final ModificationController modificationController;
         private final ReconcileController reconcileController;
+        private final MBController mbController;
 
         public BaseApiController(AppManagementGateWay appManagementGateWay,
                         Utilities utilities, EnvelopeService envelopeService, T24Service t24Service,
@@ -105,13 +106,14 @@ public class BaseApiController {
                 this.modificationController = new ModificationController(utilities, modificationService,
                                 envelopeService);
                 this.reconcileController = new ReconcileController(utilities, reconciliationService, envelopeService);
+                this.mbController = new MBController(utilities, stockCycleService, stockCycleController);
         }
 
+        // WEB app api
         @PostMapping(value = "/doProcess")
         public ResponseEntity<?> doProcess(@RequestBody(required = false) String entity, // The JSON metadata
                         @RequestPart(value = "body", required = false) String payload, // The JSON metadata
                         @RequestPart(value = "Document", required = false) MultipartFile[] attachments, // The uploaded
-                                                                                                        // attachment
                         @RequestHeader(value = "Authorization", required = false) String authHeader) {
                 String token = utilities.tokenSpliting(authHeader);
                 String msgId = null;
@@ -129,21 +131,30 @@ public class BaseApiController {
 
                         String userId = data.at("/userInfo/employeeId").asText(null);
                         msgId = header.path("msgId").asText(null);
-
                         if (userId == null || msgId == null) {
                                 return badRequest("Missing employeeId or msgId");
                         }
 
-                        // Token Validation
-                        String userInfo = appManagementGateWay.tokenValidation(userId, token);
-                        JsonNode tokenNode = objectMapper.readTree(userInfo);
+                        // channel
+                        String channel = header.path("param").asText();
+                        JsonNode tokenNode = null;
+                        if ("MOBILE".equalsIgnoreCase(channel)) {
+                                String userInfo = appManagementGateWay.getUserInfoByUserId(userId);
+                                tokenNode = objectMapper.readTree(userInfo);
+                        } else {
+                                // Token Validation
+                                String userInfo = appManagementGateWay.tokenValidation(userId, token);
+                                tokenNode = objectMapper.readTree(userInfo);
 
-                        if (!"0".equalsIgnoreCase(tokenNode.path("error").asText(""))) {
-                                return ResponseEntity.status(HttpStatus.OK).body(userInfo);
+                                if (!"0".equalsIgnoreCase(tokenNode.path("error").asText(""))) {
+                                        return ResponseEntity.status(HttpStatus.OK).body(userInfo);
+                                }
                         }
 
                         // Get list roles
-                        UserInformation userInfornation = objectMapper.treeToValue(tokenNode, UserInformation.class);
+                        UserInformation userInfornation = objectMapper.treeToValue(tokenNode,
+                                        UserInformation.class);
+
                         List<UserRole> userRoles = Optional.ofNullable(userInfornation)
                                         .map(UserInformation::getData)
                                         .map(userData -> userData.getApplications())
@@ -170,6 +181,30 @@ public class BaseApiController {
                         }
 
                         return switch (msgId) {
+
+                                // cimb_001 : Cycle List For MB Page
+                                case "cimb_001" -> mbController.cimb_001(data);
+
+                                // cimb_002 : cycle detail MB
+                                case "cimb_002" -> mbController.cimb_002(data);
+
+                                // cimb_003 : cycle submit MB
+                                case "cimb_003" -> mbController.cimb_003(data, branchId, unitCode, userId, userName);
+
+                                // cimb_004 : envelop found MB
+                                case "cimb_004" -> mbController.cimb_004(data, branchId, unitCode, userId, userName);
+
+                                // cimb_005 : envelop not found MB
+                                case "cimb_005" -> mbController.cimb_005(data, branchId, unitCode, userId, userName);
+
+                                // cimb_006 : envelop missing MB
+                                case "cimb_006" -> mbController.cimb_006(data, branchId, unitCode, userId, userName);
+
+                                // cimb_007: envelope by boxId and cycleId
+                                case "cimb_007" -> mbController.cimb_007(data);
+
+                                // cimb_008: envelope detail by cycleId, boxId and envId
+                                case "cimb_008" -> mbController.cimb_008(data);
 
                                 // cim_001 : GET LIST STAFF BY UNIT
                                 case "cim_001" -> utilitiesController.cim_001(data, unitCode);
@@ -336,6 +371,9 @@ public class BaseApiController {
                                                                 userName)
                                                 : forbidden();
 
+                                // cim_307: list envelop by box id
+                                case "cim_307" -> stockCycleController.cim_307(data);
+
                                 // cim_401: borrow create
                                 case "cim_401" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? borrowController.cim_401(data, branchId, unitCode, userId, userName)
@@ -394,8 +432,8 @@ public class BaseApiController {
                                                 ? borrowController.cim_412(data, branchId, unitCode, userId, userName)
                                                 : forbidden();
 
-                                // cim_413: borrow return by borrower
-                                case "cim_413" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                // cim_413: Borrow update
+                                case "cim_413" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? borrowController.cim_413(data, branchId, unitCode, userId, userName)
                                                 : forbidden();
 
@@ -570,7 +608,9 @@ public class BaseApiController {
 
                                 default -> badRequest("The process are not matching");
                         };
-                } catch (Exception e) {
+                } catch (
+
+                Exception e) {
                         log.error("Error processing /doProcess request (msgId={})", msgId, e);
                         return internalError();
                 }

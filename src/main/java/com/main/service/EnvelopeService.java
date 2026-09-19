@@ -79,17 +79,11 @@ public class EnvelopeService {
     }
 
     public String collateralCreate(String envId, String collateralNo, String collateralType, String original,
-            String qty, String amountValuation, String issuedDate, String collateralStatus) {
-        return collateralCreate(envId, collateralNo, collateralType, original, qty, amountValuation, null, issuedDate,
-                collateralStatus);
-    }
-
-    public String collateralCreate(String envId, String collateralNo, String collateralType, String original,
-            String qty, String amountValuation, String amountValuationKhr, String issuedDate, String collateralStatus) {
+            String qty, String amountValuation, String amountValuationKhr, String issuedDate) {
         logger.info("Initiating collateral create for envelope id: {}", envId);
         try {
             String result = envelopeRepository.collateralCreate(envId, collateralNo, collateralType, original,
-                    qty, amountValuation, amountValuationKhr, issuedDate, collateralStatus);
+                    qty, amountValuation, amountValuationKhr, issuedDate);
             return result;
         } catch (Exception e) {
             logger.error("Error creating collateral for envelope id {}: {}", envId, e.getMessage());
@@ -99,11 +93,11 @@ public class EnvelopeService {
 
     public String collateralEdit(String envId, String collateralId, String collateralNo, String collateralType,
             String original, String qty, String amountValuation, String amountValuationKhr, String issuedDate,
-            String collateralStatus, String status) {
+            String status) {
         logger.info("Initiating collateral edit for envelope id: {}", envId);
         try {
             String result = envelopeRepository.collateralEdit(envId, collateralId, collateralNo, collateralType,
-                    original, qty, amountValuation, amountValuationKhr, issuedDate, collateralStatus, status);
+                    original, qty, amountValuation, amountValuationKhr, issuedDate, status);
             return result;
         } catch (Exception e) {
             logger.error("Error editing collateral for envelope id {}: {}", envId, e.getMessage());
@@ -281,7 +275,7 @@ public class EnvelopeService {
             String unitCode, String userId) {
         logger.info("Initiating get envelope list my requests for search: {}", search);
         try {
-            return envelopeRepository.getEnvelopeListMyRequests(page, size, search, roleName, type,
+            return envelopeRepository.getEnvelopeListMyRequestsPage(page, size, search, roleName, type,
                     status, branchId, unitCode, userId);
         } catch (Exception e) {
             logger.error("Error getting envelope list my requests for search {}: {}", search, e.getMessage());
@@ -308,7 +302,7 @@ public class EnvelopeService {
             String unitCode, String userId) {
         logger.info("Initiating get approval envelope for: {}", userId);
         try {
-            return envelopeRepository.getApprovalEnvelope(page, size, search, type, roleName, branchId,
+            return envelopeRepository.getApprovalEnvelopePage(page, size, search, type, roleName, branchId,
                     unitCode, userId);
         } catch (Exception e) {
             logger.error("Error getting approval envelope for {}: {}", userId, e.getMessage());

@@ -98,10 +98,9 @@ public class EnvelopeController {
                     String amountValuation = collateral.path("amountValuation").asText();
                     String amountValuationKhr = collateral.path("amountValuationKhr").asText();
                     String issuedDate = collateral.path("issuedDate").asText();
-                    String collStatus = collateral.path("collStatus").asText();
 
                     envelopeService.collateralCreate(outEnvId, collateralNo, collateralType, original,
-                            qty, amountValuation, amountValuationKhr, issuedDate, collStatus);
+                            qty, amountValuation, amountValuationKhr, issuedDate);
                 }
             }
             return success();
@@ -166,11 +165,10 @@ public class EnvelopeController {
                     String amountValuation = collateral.path("amountValuation").asText();
                     String amountValuationKhr = collateral.path("amountValuationKhr").asText();
                     String issuedDate = collateral.path("issuedDate").asText();
-                    String collStatus = collateral.path("collStatus").asText();
                     String status = collateral.path("status").asText();
 
                     envelopeService.collateralEdit(envId, collateralId, collateralNo, collateralType, original,
-                            qty, amountValuation, amountValuationKhr, issuedDate, collStatus, status);
+                            qty, amountValuation, amountValuationKhr, issuedDate, status);
                 }
             }
             return success();

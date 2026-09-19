@@ -457,7 +457,7 @@ public class ReconciliationRepository {
         }, reconcileDate, reconcileDate, search, search, search, status);
     }
 
-    public List<Map<String, Object>> getReconcileDetailByCif(String customerCif) {
+    public List<Map<String, Object>> getReconcileDetailByCif(String customerCif, String reconcileDate) {
         String sql = "SELECT TO_CHAR(T.RECONCILE_DATE, 'YYYY-MM-DD') AS RECONCILE_DATE, \r\n" + //
                 "       T.STATUS_MATCH, T.COLLATERAL_ID_MATCH, T.CIF_MATCH, T.EXPOSURE_VALUE_MATCH, \r\n" + //
                 "       T.ENV_ID, (SELECT ENV_NO FROM CIM_ENVELOPE WHERE ENV_ID = T.ENV_ID) AS ENV_NO, \r\n" + //
@@ -467,7 +467,8 @@ public class ReconciliationRepository {
                 "       T.CIM_NAME_CUSTOMER, T.T24_NAME_CUSTOMER,  \r\n" + //
                 "       T.CIM_EXPOSURE_VALUE, T.T24_EXPOSURE_VALUE\r\n" + //
                 "FROM CIM_RECONCILIATION T \r\n" + //
-                "WHERE T.CIF_MATCH = ? OR T.CIM_CIF_NUMBER = ? OR T.T24_CIF_NUMBER = ?";
+                "WHERE T.CIF_MATCH = ? OR T.CIM_CIF_NUMBER = ? OR T.T24_CIF_NUMBER = ? \r\n" + //
+                "      AND ((TRIM(?) IS NULL AND TRUNC(T.RECONCILE_DATE) = TRUNC(SYSDATE) ) OR (TO_CHAR(T.RECONCILE_DATE, 'YYYY-MM-DD') = ?))";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
             Map<String, Object> map = new HashMap<>();
@@ -498,7 +499,7 @@ public class ReconciliationRepository {
             map.put("t24", t24);
 
             return map;
-        }, customerCif, customerCif, customerCif);
+        }, customerCif, customerCif, customerCif, reconcileDate, reconcileDate);
     }
 
     public List<Map<String, Object>> borrowAlertPage(int page, int size, String userId, String branch, String unitCode,
@@ -528,7 +529,7 @@ public class ReconciliationRepository {
                 "  JOIN CIM_BORROW_ITEM B ON A.BORROW_ID = B.BORROW_ID\r\n" + //
                 "  JOIN CIM_ENVELOPE E ON E.ENV_ID = B.ENV_ID\r\n" + //
                 "  JOIN BORROW_LIST F ON A.BORROW_ID = F.BORROW_ID \r\n" + //
-                "  WHERE A.RETURNED = 0 \r\n" + //
+                "  WHERE A.RETURNED = 0 AND A.STATUS = 10 \r\n" + //
                 "        AND (TRUNC(EX_RETURN_DATE) -TRUNC(SYSDATE)) <= 30\r\n" + //
                 "        AND ((? = 'Admin') OR (? IN ('ICD_Inputter') AND F.USER_ID = ?)\r\n" + //
                 "                            OR (? IN ('CMD_Inputter') AND A.UNIT_CODE = ?)\r\n" + //
@@ -596,7 +597,7 @@ public class ReconciliationRepository {
                 "            'CIM_MODIFICATION_REQUEST', 'Modify',\r\n" + //
                 "            'CIM_BORROW', 'Borrow',\r\n" + //
                 "            'CIM_RELEASE', 'Release',\r\n" + //
-                "            'CIM_BOX', 'BOx',\r\n" + //
+                "            'CIM_BOX', 'Box',\r\n" + //
                 "            'CIM_CYCLE', 'Stock Cycle', \r\n" + //
                 "            'Unknown')\r\n" + //
                 "       AS ENT_TYPE, \r\n" + //
@@ -700,9 +701,10 @@ public class ReconciliationRepository {
                 "     GROUP BY E.BOX_ID)\r\n" + //
                 "SELECT Z.* FROM( \r\n" + //
                 "  SELECT \r\n" + //
-                "       (SELECT COUNT(*) FROM ENVELOPE_LIST WHERE STATUS IN (10, 12)) AS ENVELOPE_TOTAL, \r\n" + //
+                "       (SELECT COUNT(*) FROM ENVELOPE_LIST WHERE STATUS IN (10, 12, 13)) AS ENVELOPE_TOTAL, \r\n" + //
                 "       (SELECT COUNT(*) FROM ENVELOPE_LIST WHERE STATUS IN (10)) AS ENVELOPE_IN_VAULT, \r\n" + //
-                "       (SELECT COUNT(*) FROM ENVELOPE_LIST WHERE STATUS IN (12)) AS ENVELOPE_CHECKOUT, \r\n" + //
+                "       (SELECT COUNT(*) FROM ENVELOPE_LIST WHERE STATUS IN (12)) AS ENVELOPE_ON_BORROW, \r\n" + //
+                "       (SELECT COUNT(*) FROM ENVELOPE_LIST WHERE STATUS IN (13)) AS ENVELOPE_CHECKOUT, \r\n" + //
                 "       (SELECT COUNT(*) FROM BOXES_LIST) AS BOX_TOTAL, \r\n" + //
                 "       (SELECT COUNT(*) FROM BOXES_LIST WHERE STATUS IN (1)) AS BOX_ACTIVE, \r\n" + //
                 "       (SELECT COUNT(*) FROM BOXES_LIST WHERE STATUS IN (2)) AS BOX_FULL\r\n" + //
@@ -717,6 +719,7 @@ public class ReconciliationRepository {
 
                     map.put("totalEnvelopes", rs.getString("ENVELOPE_TOTAL"));
                     map.put("inVault", rs.getString("ENVELOPE_IN_VAULT"));
+                    map.put("onBorrow", rs.getString("ENVELOPE_ON_BORROW"));
                     map.put("checkedOut", rs.getString("ENVELOPE_CHECKOUT"));
                     map.put("totalBoxes", rs.getString("BOX_TOTAL"));
                     map.put("activeBoxes", rs.getString("BOX_ACTIVE"));
@@ -730,5 +733,4 @@ public class ReconciliationRepository {
 
         return map;
     }
-
 }

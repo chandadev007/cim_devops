@@ -40,9 +40,9 @@ public class ReconcileController {
             String status = data.path("status").asText("");
             String reconcileDate = data.path("reconcileDate").asText("");
 
-            List<Map<String, Object>> reconciliations = reconciliationService.reconcileDashboard(search, status,
+            Map<String, Object> reconciliations = reconciliationService.reconcileDashboard(search, status,
                     reconcileDate);
-            TemplateResponse<List<Map<String, Object>>> response = buildResponse(reconciliations,
+            TemplateResponse<Map<String, Object>> response = buildResponse(reconciliations,
                     "Process executed successfully");
 
             return ok(response);
@@ -79,10 +79,12 @@ public class ReconcileController {
     public ResponseEntity<?> cim_703(JsonNode data) {
         try {
             String customerCif = data.path("customerCif").asText();
+            String reconcileDate = data.path("reconcileDate").asText();
             if (isBlank(customerCif)) {
                 return failure("Customer CIF is required.");
             }
-            List<Map<String, Object>> details = reconciliationService.getReconcileDetailByCif(customerCif);
+            List<Map<String, Object>> details = reconciliationService.getReconcileDetailByCif(customerCif,
+                    reconcileDate);
             TemplateResponse<List<Map<String, Object>>> response = buildResponse(details,
                     "Process executed successfully");
 
@@ -98,10 +100,20 @@ public class ReconcileController {
         try {
             String search = data.path("search").asText();
             String type = data.path("type").asText();
+            String reconcileSearch = data.path("reconcileSearch").asText();
+            String recolcileStatus = data.path("recolcileStatus").asText();
+            String reconcileDate = data.path("reconcileDate").asText();
 
             Map<String, Object> result = reconciliationService.getDashboardCount(branchId, unitCode, userId, roleName);
+            Map<String, Object> reconcileResult = reconciliationService.reconcileDashboard(reconcileSearch,
+                    recolcileStatus, reconcileDate);
+            result.put("totalReconcile", reconcileResult.get("totalCollaterals").toString());
+            result.put("mismatch", (Integer.parseInt(reconcileResult.get("mismatchCount").toString())
+                    + Integer.parseInt(reconcileResult.get("missingCount").toString())));
             result.put("countApproval",
                     envelopeService.countApprovalEnvelope(search, type, roleName, branchId, unitCode, userId));
+            result.put("countReconcile", (Integer.parseInt(reconcileResult.get("mismatchCount").toString())
+                    + Integer.parseInt(reconcileResult.get("missingCount").toString())));
 
             TemplateResponse<Map<String, Object>> response = buildResponse(result,
                     "Process executed successfully");
@@ -180,16 +192,8 @@ public class ReconcileController {
         return s == null || s.trim().isEmpty();
     }
 
-    private boolean isSuccess(String result) {
-        return result != null && "success".equalsIgnoreCase(result);
-    }
-
     private ResponseEntity<?> ok(Object body) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(body);
-    }
-
-    private ResponseEntity<?> success() {
-        return ok(Map.of("error", "0", "errorDetail", "Process executed successfully"));
     }
 
     private ResponseEntity<?> failure(String detail) {

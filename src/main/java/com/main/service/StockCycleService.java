@@ -102,6 +102,30 @@ public class StockCycleService {
         }
     }
 
+    public String cycleSubmit(String cycleId) {
+        logger.info("Initiating cycle submit for cycle id: {}", cycleId);
+        try {
+            String result = stockCycleRepository.cycleSubmit(cycleId);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error submitting cycle for cycle id {}: {}", cycleId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String cycleEnvStatus(String cycleId, String envId, String boxId, String status, String comment) {
+        logger.info("Initiating cycle env status for cycle id: {}, env id: {}, status: {}, comment: {}", cycleId,
+                envId, status, comment);
+        try {
+            String result = stockCycleRepository.cycleEnvStatus(cycleId, boxId, envId, status, comment);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error updating cycle env status for cycle id {}, env id {}: {}", cycleId, envId,
+                    e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
     public String cycleUserLog(String cycleId, String userId, String userName, String actionType, String comment,
             String description, String branchId, String unitCode) {
         logger.info("Initiating cycle user log for cycle id: {}, user id: {}, branchId: {}, unitCode: {}", cycleId,
@@ -215,4 +239,91 @@ public class StockCycleService {
         }
     }
 
+    public List<Map<String, Object>> getCycleForMBPage(int page, int size, String search, String fromDate,
+            String toDate) {
+        logger.info("Initiating get cycle page for mb for page: {}, size: {}, search: {}, fromDate: {}, toDate: {}",
+                page, size, search, fromDate, toDate);
+        try {
+            return stockCycleRepository.getCycleForMBPage(page, size, search, fromDate, toDate);
+        } catch (Exception e) {
+            logger.error("Error getting cycle page for mb: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public int countCycleForMBPage(String search, String fromDate, String toDate) {
+        try {
+            return stockCycleRepository.countCycleForMBPage(search, fromDate, toDate);
+        } catch (Exception e) {
+            logger.error("Error counting cycle page for mb: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public Map<String, Object> getMBDashboard(String search, String fromDate, String toDate) {
+        try {
+            return stockCycleRepository.getMBDashboard(search, fromDate, toDate);
+        } catch (Exception e) {
+            logger.error("Error getting mb dashboard: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public List<Map<String, Object>> getListEnvelopByBoxCycle(int page, int size, String cycleId, String boxId) {
+        logger.info("Initiating get list envelop by box cycle for page: {}, size: {}, cycleId: {}, boxId: {}", page,
+                size, cycleId, boxId);
+        try {
+            return stockCycleRepository.getListEnvelopByBoxCycle(page, size, cycleId, boxId);
+        } catch (Exception e) {
+            logger.error("Error getting list envelop by box cycle: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public int countListEnvelopByBoxCycle(String cycleId, String boxId) {
+        logger.info("Initiating count list envelop by box cycle for cycleId: {}, boxId: {}", cycleId, boxId);
+        try {
+            return stockCycleRepository.countListEnvelopByBoxCycle(cycleId, boxId);
+        } catch (Exception e) {
+            logger.error("Error counting list envelop by box cycle: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public List<Map<String, Object>> getListEnevelopeByBoxId(int page, int size, String cycleId, String boxId,
+            String search) {
+        try {
+            return stockCycleRepository.getListEnevelopeByBoxId(page, size, cycleId, boxId, search);
+        } catch (Exception e) {
+            logger.error("Error list envelope in cycle box {}: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public int countListEnevelopeByBoxId(String cycleId, String boxId, String search) {
+        try {
+            return stockCycleRepository.countListEnevelopeByBoxId(cycleId, boxId, search);
+        } catch (Exception e) {
+            logger.error("Error list envelope in cycle box count {}: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public Map<String, Object> getBoxByCycle(String cycleId, String boxId) {
+        try {
+            return stockCycleRepository.getBoxByCycle(cycleId, boxId);
+        } catch (Exception e) {
+            logger.error("Error get Box detail by cycle {}: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public Map<String, Object> getEnvelopeDetail(String cycleId, String boxId, String envId) {
+        try {
+            return stockCycleRepository.getEnvelopeDetail(cycleId, boxId, envId);
+        } catch (Exception e) {
+            logger.error("Error get Envelope detail by cycle {}: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
 }

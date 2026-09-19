@@ -156,7 +156,6 @@ public class EnvelopeRepository {
                         new SqlParameter("IN_AMOUNT_VALUATION", Types.VARCHAR),
                         new SqlParameter("IN_AMOUNT_VALUATION_KHR", Types.VARCHAR),
                         new SqlParameter("IN_ISSUED_DATE", Types.VARCHAR),
-                        new SqlParameter("IN_COLLATERAL_STATUS", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
@@ -175,7 +174,6 @@ public class EnvelopeRepository {
                         new SqlParameter("IN_AMOUNT_VALUATION", Types.VARCHAR),
                         new SqlParameter("IN_AMOUNT_VALUATION_KHR", Types.VARCHAR),
                         new SqlParameter("IN_ISSUED_DATE", Types.VARCHAR),
-                        new SqlParameter("IN_COLLATERAL_STATUS", Types.VARCHAR),
                         new SqlParameter("IN_STATUS", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
@@ -367,7 +365,7 @@ public class EnvelopeRepository {
     }
 
     public String collateralCreate(String envId, String collateralNo, String collateralType, String original,
-            String qty, String amountValuation, String amountValuationKhr, String issuedDate, String collateralStatus) {
+            String qty, String amountValuation, String amountValuationKhr, String issuedDate) {
         SqlParameterSource in = new MapSqlParameterSource()
                 .addValue("IN_ENV_ID", envId)
                 .addValue("IN_COLLATERAL_NO", collateralNo)
@@ -376,8 +374,7 @@ public class EnvelopeRepository {
                 .addValue("IN_QTY", qty)
                 .addValue("IN_AMOUNT_VALUATION", amountValuation)
                 .addValue("IN_AMOUNT_VALUATION_KHR", amountValuationKhr)
-                .addValue("IN_ISSUED_DATE", issuedDate)
-                .addValue("IN_COLLATERAL_STATUS", collateralStatus);
+                .addValue("IN_ISSUED_DATE", issuedDate);
 
         Map<String, Object> responseMap = new HashMap<>();
         try {
@@ -391,9 +388,15 @@ public class EnvelopeRepository {
         }
     }
 
+    public String collateralCreate(String envId, String collateralNo, String collateralType, String original,
+            String qty, String amountValuation, String amountValuationKhr, String issuedDate, String collateralStatus) {
+        return collateralCreate(envId, collateralNo, collateralType, original, qty, amountValuation, amountValuationKhr,
+                issuedDate);
+    }
+
     public String collateralEdit(String envId, String collateralId, String collateralNo, String collateralType,
             String original, String qty, String amountValuation, String amountValuationKhr, String issuedDate,
-            String collateralStatus, String status) {
+            String status) {
         SqlParameterSource in = new MapSqlParameterSource()
                 .addValue("IN_ENV_ID", envId)
                 .addValue("IN_COLLATERAL_ID", collateralId)
@@ -404,7 +407,6 @@ public class EnvelopeRepository {
                 .addValue("IN_AMOUNT_VALUATION", amountValuation)
                 .addValue("IN_AMOUNT_VALUATION_KHR", amountValuationKhr)
                 .addValue("IN_ISSUED_DATE", issuedDate)
-                .addValue("IN_COLLATERAL_STATUS", collateralStatus)
                 .addValue("IN_STATUS", status);
 
         Map<String, Object> responseMap = new HashMap<>();
@@ -554,7 +556,7 @@ public class EnvelopeRepository {
                 "       T.BOX_ID, T.RECEIPT_SHEET,\r\n" + //
                 "       (SELECT BRANCH_NAME FROM CIM_BRANCH WHERE BRANCH_ID = T.BRANCH_ID) AS BRANCH_NAME, \r\n" + //
                 "       (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = T.BOX_ID) AS BOX_NO, \r\n" + //
-                "       T.STATUS\r\n" + //
+                "       T.STATUS, T.QR_CODE\r\n" + //
                 "FROM CIM_ENVELOPE T \r\n" + //
                 "WHERE T.ENV_ID = ?";
 
@@ -575,6 +577,7 @@ public class EnvelopeRepository {
             envelope.setStatus(rs.getString("STATUS"));
             envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
             envelope.setAddress(rs.getString("ADDRESS"));
+            envelope.setQrContent(rs.getString("QR_CODE"));
 
             return envelope;
         }, envId);
@@ -711,10 +714,12 @@ public class EnvelopeRepository {
                 "            MAX(T.CUSTOMER_CIF) AS CUSTOMER_CIF, MAX(T.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
                 "            MAX(T.BOX_ID) AS BOX_ID,\r\n" + //
                 "            MAX(T.STATUS) AS STATUS,\r\n" + //
+                "            TO_CHAR(MIN(V.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(V.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY V.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(V.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_ENVELOPE T LEFT JOIN CIM_USER_LOG V ON T.ENV_ID = V.TABLE_ID\r\n" + //
                 "     WHERE V.TABLE_NAME = 'CIM_ENVELOPE'\r\n" + //
-                "           AND T.STATUS IN (10)\r\n" + //
+                "           AND T.STATUS IN (10, 12, 13)\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND T.UNIT_ACRONYM = ? AND (V.USER_ID = ? AND V.STATUS = 1))\r\n"
                 + //
                 "                OR (? = 'ICD_Authorizer' AND T.UNIT_ACRONYM = ?)\r\n" + //
@@ -725,7 +730,7 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ?))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND T.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10)))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10, 12, 13)))\r\n" + //
                 "     GROUP BY T.ENV_ID),\r\n" + //
                 "  BORROW_LIST AS\r\n" + //
                 "    (SELECT 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
@@ -735,10 +740,12 @@ public class EnvelopeRepository {
                 "            MAX(C.DEPARTMENT) AS DEPARTMENT,\r\n" + //
                 "            TO_CHAR(MAX(C.EX_RETURN_DATE), 'YYYY-MM-DD') AS EX_RETURN_DATE,\r\n" + //
                 "            MAX(C.STATUS) AS STATUS,\r\n" + //
+                "            TO_CHAR(MIN(D.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "            MAX(D.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY D.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(D.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
                 "     WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
-                "           AND C.STATUS IN (10)\r\n" + //
+                "           AND C.STATUS IN (10, 14)\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND C.UNIT_CODE = ? AND (D.USER_ID = ? AND D.STATUS = 1))\r\n"
                 + //
                 "                OR (? = 'ICD_Authorizer' AND C.UNIT_CODE = ?)\r\n" + //
@@ -750,7 +757,7 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS >= 10))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND C.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND C.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10)))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10, 14)))\r\n" + //
                 "     GROUP BY C.BORROW_ID), \r\n" + //
                 "  RELEASE_LIST AS\r\n" + //
                 "    (SELECT 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
@@ -787,7 +794,7 @@ public class EnvelopeRepository {
                 "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
                 + //
                 "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
-                "         EL.STATUS, EL.DATE_TIME\r\n" + //
+                "         EL.STATUS, EL.SUBMITTED_DATE, EL.USER_NAME, EL.DATE_TIME\r\n" + //
                 "  FROM  ENVELOPE_LIST EL\r\n" + //
                 "  UNION ALL \r\n" + //
                 "  SELECT BL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
@@ -797,7 +804,7 @@ public class EnvelopeRepository {
                 + //
                 "         TO_CHAR(BL.EX_RETURN_DATE) AS EX_RETURN_DATE, \r\n" + //
                 "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
-                "         BL.STATUS, BL.DATE_TIME\r\n" + //
+                "         BL.STATUS, BL.SUBMITTED_DATE, BL.USER_NAME, BL.DATE_TIME\r\n" + //
                 "  FROM BORROW_LIST BL \r\n" + //
                 "  UNION ALL \r\n" + //
                 "  SELECT RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET, \r\n" + //
@@ -805,8 +812,7 @@ public class EnvelopeRepository {
                 "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE, \r\n"
                 + //
                 "         TO_CHAR(RL.RELEASE_ID) AS RELEASE_ID, RL.RELEASE_DATE, TO_CHAR(RL.REASON) AS REASON, \r\n" + //
-                "         RL.STATUS, \r\n" + //
-                "         RL.DATE_TIME\r\n" + //
+                "         RL.STATUS, RL.SUBMITTED_DATE, RL.USER_NAME, RL.DATE_TIME\r\n" + //
                 "  FROM RELEASE_LIST RL \r\n" + //
                 ")Z\r\n" + //
                 "WHERE 1 = 1\r\n" + //
@@ -845,6 +851,8 @@ public class EnvelopeRepository {
             envelope.put("releaseDate", rs.getString("RELEASE_DATE"));
             envelope.put("reason", rs.getString("REASON"));
             envelope.put("status", rs.getString("STATUS"));
+            envelope.put("submittedDate", rs.getString("SUBMITTED_DATE"));
+            envelope.put("actionBy", rs.getString("USER_NAME"));
 
             return envelope;
         }, roleName, roleName, unitCode, userId, roleName, unitCode, roleName, userId, roleName, roleName,
@@ -866,7 +874,7 @@ public class EnvelopeRepository {
                 "            MAX(V.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_ENVELOPE T LEFT JOIN CIM_USER_LOG V ON T.ENV_ID = V.TABLE_ID\r\n" + //
                 "     WHERE V.TABLE_NAME = 'CIM_ENVELOPE'\r\n" + //
-                "           AND T.STATUS IN (10)\r\n" + //
+                "           AND T.STATUS IN (10, 12, 13)\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND T.UNIT_ACRONYM = ? AND (V.USER_ID = ? AND V.STATUS = 1))\r\n"
                 + //
                 "                OR (? = 'ICD_Authorizer' AND T.UNIT_ACRONYM = ?)\r\n" + //
@@ -877,7 +885,7 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ?))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND T.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10)))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10, 12, 13)))\r\n" + //
                 "     GROUP BY T.ENV_ID),\r\n" + //
                 "  BORROW_LIST AS\r\n" + //
                 "    (SELECT 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
@@ -890,7 +898,7 @@ public class EnvelopeRepository {
                 "            MAX(D.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
                 "     WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
-                "           AND C.STATUS IN (10)\r\n" + //
+                "           AND C.STATUS IN (10, 14)\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND C.UNIT_CODE = ? AND (D.USER_ID = ? AND D.STATUS = 1))\r\n"
                 + //
                 "                OR (? = 'ICD_Authorizer' AND C.UNIT_CODE = ?)\r\n" + //
@@ -902,7 +910,7 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS >= 10))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND C.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND C.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10)))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10, 14)))\r\n" + //
                 "     GROUP BY C.BORROW_ID), \r\n" + //
                 "  RELEASE_LIST AS\r\n" + //
                 "    (SELECT 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
@@ -979,7 +987,7 @@ public class EnvelopeRepository {
                 type);
     }
 
-    public List<Map<String, Object>> getEnvelopeListMyRequests(int page, int size, String search, String roleName,
+    public List<Map<String, Object>> getEnvelopeListMyRequestsPage(int page, int size, String search, String roleName,
             String type,
             String status, String branchId, String unitCode, String userId) {
 
@@ -992,8 +1000,7 @@ public class EnvelopeRepository {
                 "            MAX(T.BOX_ID) AS BOX_ID,\r\n" + //
                 "            MAX(T.STATUS) AS STATUS,\r\n" + //
                 "            TO_CHAR(MIN(V.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
-                "            TO_CHAR(MAX(V.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS ACTION_DATE,\r\n" + //
-                "            MAX(V.USER_NAME) KEEP (DENSE_RANK LAST ORDER BY V.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(V.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY V.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(V.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_ENVELOPE T LEFT JOIN CIM_USER_LOG V ON T.ENV_ID = V.TABLE_ID\r\n" + //
                 "     WHERE V.TABLE_NAME = 'CIM_ENVELOPE'\r\n" + //
@@ -1008,7 +1015,7 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ? AND T.STATUS >= 10))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND T.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10)))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10, 12, 13)))\r\n" + //
                 "     GROUP BY T.ENV_ID),\r\n" + //
                 "  BORROW_LIST AS\r\n" + //
                 "    (SELECT 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
@@ -1034,7 +1041,7 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS >= 10))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND C.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND C.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10)))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10, 14)))\r\n" + //
                 "     GROUP BY C.BORROW_ID),\r\n" + //
                 "  RELEASE_LIST AS\r\n" + //
                 "    (SELECT 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
@@ -1219,7 +1226,7 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ? AND T.STATUS >= 10))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND T.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10)))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10, 12, 13)))\r\n" + //
                 "     GROUP BY T.ENV_ID),\r\n" + //
                 "  BORROW_LIST AS\r\n" + //
                 "    (SELECT 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
@@ -1243,7 +1250,7 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS >= 10))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND C.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND C.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10)))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10, 14)))\r\n" + //
                 "     GROUP BY C.BORROW_ID),\r\n" + //
                 "  RELEASE_LIST AS\r\n" + //
                 "    (SELECT 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
@@ -1364,7 +1371,7 @@ public class EnvelopeRepository {
                 type);
     }
 
-    public List<Map<String, Object>> getApprovalEnvelope(int page, int size, String search, String type,
+    public List<Map<String, Object>> getApprovalEnvelopePage(int page, int size, String search, String type,
             String roleName,
             String branchId,
             String unitCode, String userId) {
@@ -1779,7 +1786,7 @@ public class EnvelopeRepository {
                 "       T.CUSTOMER_CIF, T.CUSTOMER_NAME, \r\n" + //
                 "       T.STATUS\r\n" + //
                 "FROM CIM_ENVELOPE T\r\n" + //
-                "WHERE T.BOX_ID = ? \r\n" + //
+                "WHERE T.BOX_ID = ? AND T.STATUS IN (10, 12)\r\n" + //
                 "ORDER BY T.ENV_ID DESC \r\n" + //
                 "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
 

@@ -1,12 +1,12 @@
 package com.main.service;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import com.main.repository.ReconciliationRepository;
 
 @Service
@@ -73,20 +73,25 @@ public class ReconciliationService {
         }
     }
 
-    public List<Map<String, Object>> reconcileDashboard(String search, String status, String reconcileDate) {
+    public Map<String, Object> reconcileDashboard(String search, String status, String reconcileDate) {
         try {
             List<Map<String, Object>> result = reconciliationRepository.reconcileDashboard(search, status,
                     reconcileDate);
-            return result;
+            if (result.isEmpty()) {
+                return null;
+            } else {
+                return result.get(0);
+            }
         } catch (Exception e) {
             logger.error("Error executing reconcile dashboard {}: {}", e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
 
-    public List<Map<String, Object>> getReconcileDetailByCif(String customerCif) {
+    public List<Map<String, Object>> getReconcileDetailByCif(String customerCif, String reconcileDate) {
         try {
-            List<Map<String, Object>> result = reconciliationRepository.getReconcileDetailByCif(customerCif);
+            List<Map<String, Object>> result = reconciliationRepository.getReconcileDetailByCif(customerCif,
+                    reconcileDate);
             return result;
         } catch (Exception e) {
             logger.error("Error executing get reconcile detail by cif {}: {}", e.getMessage());
@@ -137,4 +142,5 @@ public class ReconciliationService {
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
+
 }
