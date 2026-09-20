@@ -90,7 +90,7 @@ public class HealthController {
             Integer result = jdbcTemplate.queryForObject("SELECT 1 FROM DUAL", Integer.class);
             return result != null && result == 1;
         } catch (Exception e) {
-            log.error("Health check failed for database {}: {}", dbName, e.getMessage());
+            log.error("Health check failed for database name {}: {}", dbName, e.getMessage());
             return false;
         }
     }
