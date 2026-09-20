@@ -37,6 +37,16 @@ server:
   port: 8091
   address: 0.0.0.0
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+
 fiegn:
   client:
     config:
