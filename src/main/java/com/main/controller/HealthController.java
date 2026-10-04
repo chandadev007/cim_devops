@@ -5,8 +5,8 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+// import org.slf4j.Logger;
+// import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -18,10 +18,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class HealthController {
 
-    private static final Logger log = LoggerFactory.getLogger(HealthController.class);
+    // private static final Logger log = LoggerFactory.getLogger(HealthController.class);
 
-    private final JdbcTemplate applicationJdbcTemplate;
-    private final JdbcTemplate collateralJdbcTemplate;
+    // private final JdbcTemplate applicationJdbcTemplate;
+    // private final JdbcTemplate collateralJdbcTemplate;
 
     @Value("${spring.application.name:cim}")
     private String applicationName;
@@ -29,8 +29,8 @@ public class HealthController {
     public HealthController(
             @Qualifier("applicationJdbcTemplate") JdbcTemplate applicationJdbcTemplate,
             @Qualifier("collateralJdbcTemplate") JdbcTemplate collateralJdbcTemplate) {
-        this.applicationJdbcTemplate = applicationJdbcTemplate;
-        this.collateralJdbcTemplate = collateralJdbcTemplate;
+        // this.applicationJdbcTemplate = applicationJdbcTemplate;
+        // this.collateralJdbcTemplate = collateralJdbcTemplate;
     }
 
     @GetMapping({"/health", "/cim/health"})
@@ -82,16 +82,16 @@ public class HealthController {
         return ResponseEntity.status(httpStatus).body(response);
     }
 
-    private boolean checkDatabase(JdbcTemplate jdbcTemplate, String dbName) {
-        if (jdbcTemplate == null) {
-            return false;
-        }
-        try {
-            Integer result = jdbcTemplate.queryForObject("SELECT 1 FROM DUAL", Integer.class);
-            return result != null && result == 1;
-        } catch (Exception e) {
-            log.error("Health check failed for database name = {}: {}", dbName, e.getMessage());
-            return false;
-        }
-    }
+    // private boolean checkDatabase(JdbcTemplate jdbcTemplate, String dbName) {
+    //     if (jdbcTemplate == null) {
+    //         return false;
+    //     }
+    //     try {
+    //         Integer result = jdbcTemplate.queryForObject("SELECT 1 FROM DUAL", Integer.class);
+    //         return result != null && result == 1;
+    //     } catch (Exception e) {
+    //         log.error("Health check failed for database name = {}: {}", dbName, e.getMessage());
+    //         return false;
+    //     }
+    // }
 }
