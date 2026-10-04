@@ -272,7 +272,8 @@ public class BoxRepository {
                 "FROM CIM_BOX T\r\n" + //
                 "WHERE T.STATUS = 1 \r\n" + //
                 "      AND ((? = 'Admin') OR (T.BRANCH_ID = ?))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (UPPER(T.BOX_NO) LIKE '%' || UPPER(?) || '%'))";
+                "      AND ((TRIM(?) IS NULL) OR (UPPER(T.BOX_NO) LIKE '%' || UPPER(?) || '%')) \r\n" + //
+                "ORDER BY T.BOX_NO ASC";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
             Map<String, String> map = new HashMap<>();

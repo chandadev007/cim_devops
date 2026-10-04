@@ -166,4 +166,15 @@ public class BorrowService {
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
+
+    public String borrowEnvValidate(String envId, String mainId) {
+        logger.info("Initiating borrow env validate for envId: {}, mainId: {}", envId, mainId);
+        try {
+            String result = borrowRepository.borrowEnvValidate(envId, mainId);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error validating borrow env for envId {}, mainId {}: {}", envId, mainId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
 }

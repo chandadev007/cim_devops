@@ -1,9 +1,21 @@
 package com.main.utils;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+
+import com.main.model.Pagination;
+import com.main.model.TemplateResponse;
+import com.main.model.TemplateResponseWithPagination;
+import com.main.model.UserRole;
+
 import tools.jackson.databind.ObjectMapper;
 
 @Component
@@ -43,4 +55,104 @@ public class Utilities {
             return "";
         }
     }
+
+    public boolean isBlank(String s) {
+        return s == null || s.isEmpty();
+    }
+
+    public boolean isSuccess(String result) {
+        return result != null && "success".equalsIgnoreCase(result);
+    }
+
+    public ResponseEntity<?> ok(Object body) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(body);
+    }
+
+    public ResponseEntity<?> success() {
+        return ok(Map.of("error", "0", "errorDetail", "Process executed successfully"));
+    }
+
+    public ResponseEntity<?> failure(String detail) {
+        return ok(Map.of("error", "1", "errorDetail", detail == null ? "" : detail));
+    }
+
+    public ResponseEntity<?> internalError() {
+        return ResponseEntity.status(HttpStatus.OK)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(buildErrorJson("Error Internal Server"));
+    }
+
+    public boolean isFailure(ResponseEntity<?> response) {
+        Object body = response.getBody();
+        return !(body instanceof Map) || !"0".equals(((Map<?, ?>) body).get("error"));
+    }
+
+    public <T> TemplateResponse<T> buildResponse(T data, String message) {
+        TemplateResponse<T> response = new TemplateResponse<>();
+        response.setError("0");
+        response.setErrorDetail(message);
+        response.setData(data);
+        return response;
+    }
+
+    public <T> TemplateResponseWithPagination<T> buildPagedResponse(T data, int count, int page, int size,
+            String message) {
+        int totalPages = size > 0 ? count / size : 0;
+        if (size > 0 && count % size > 0) {
+            totalPages++;
+        }
+
+        Pagination pagination = new Pagination();
+        pagination.setTotalPages(totalPages);
+        pagination.setPageIndex(page);
+        pagination.setPageSize(size);
+        pagination.setFirstPage(1);
+        pagination.setLastPage(totalPages);
+        pagination.setTotalElements(count);
+
+        TemplateResponseWithPagination<T> response = new TemplateResponseWithPagination<>();
+        response.setError("0");
+        response.setErrorDetail(message);
+        response.setData(data);
+        response.setPageable(pagination);
+        return response;
+    }
+
+    public boolean hasAnyRole(List<UserRole> userRoles, String... allowedRoles) {
+        if (userRoles == null || userRoles.isEmpty()) {
+            return false;
+        }
+        Set<String> allowed = Set.of(allowedRoles);
+        return userRoles.stream()
+                .map(role -> role.getRoleCode())
+                .filter(Objects::nonNull)
+                .anyMatch(roleCode -> allowed.stream()
+                        .anyMatch(a -> roleCode.equalsIgnoreCase(a)));
+    }
+
+    public String getFirstRole(List<UserRole> userRoles, String... allowedRoles) {
+        if (userRoles == null || userRoles.isEmpty()) {
+            return "";
+        }
+        Set<String> allowed = Set.of(allowedRoles);
+        return userRoles.stream()
+                .filter(Objects::nonNull)
+                .map(role -> role.getRoleCode())
+                .filter(Objects::nonNull)
+                .findFirst()
+                .filter(roleCode -> allowed.stream().anyMatch(a -> roleCode.equalsIgnoreCase(a)))
+                .orElse("");
+    }
+
+    public ResponseEntity<?> forbidden() {
+        return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
+                .body(buildErrorJson("You don't have permission to perform this action"));
+    }
+
+    public ResponseEntity<?> badRequest(String message) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(buildErrorJson(message));
+    }
+
 }

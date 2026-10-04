@@ -61,10 +61,11 @@ public class ModificationService {
         }
     }
 
-    public String modificationApprove(String modifyId, String phase) {
-        logger.info("Initiating modification approve for modifyId: {}, phase: {}", modifyId, phase);
+    public String modificationApprove(String modifyId, String phase, String boxId, String receiptSheet) {
+        logger.info("Initiating modification approve for modifyId: {}, phase: {}, boxId: {}, receiptSheet: {}",
+                modifyId, phase, boxId, receiptSheet);
         try {
-            String result = modificationRepository.modificationApprove(modifyId, phase);
+            String result = modificationRepository.modificationApprove(modifyId, phase, boxId, receiptSheet);
             return result;
         } catch (Exception e) {
             logger.error("Error approving modification for modifyId {}: {}", modifyId, e.getMessage());
@@ -142,8 +143,8 @@ public class ModificationService {
                     t24CollateralId);
             return result;
         } catch (Exception e) {
-            logger.error("Error creating collateral modification for modifyId {}, collateralId {}: {}",
-                    modifyId, collateralId, e.getMessage());
+            logger.error("Error creating collateral modification for modifyId {}, collateralId {}",
+                    modifyId, e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
@@ -165,6 +166,7 @@ public class ModificationService {
             String result = modificationRepository.collateralModificationEdit(collateralModId, modifyId, envId,
                     collateralId, collateralNo, collateralType, original, qty, amountValuation, amountValuationKhr,
                     issuedDate, collateralStatus, t24CollateralId, status);
+
             return result;
         } catch (Exception e) {
             logger.error("Error editing collateral modification for collateralModId {}: {}", collateralModId,
@@ -178,6 +180,35 @@ public class ModificationService {
             String amountValuation, String issuedDate, String collateralStatus, String t24CollateralId, String status) {
         return collateralModificationEdit(collateralModId, modifyId, envId, collateralId, collateralNo, collateralType,
                 original, qty, amountValuation, null, issuedDate, collateralStatus, t24CollateralId, status);
+    }
+
+    public String collateralModificationUpdateNo(String modifyId, String collateralId, String collateralNo) {
+        logger.info(
+                "Initiating collateral modification update no for modifyId: {}",
+                modifyId);
+        try {
+            String result = modificationRepository.collateralModificationUpdateNo(modifyId, collateralId, collateralNo);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error updating collateral modification no for modifyId {}, collateralId {}: {}",
+                    modifyId, collateralId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String collateralModificationValidation(String modifyId, String collateralId, String collateralNo) {
+        logger.info(
+                "Initiating collateral modification validation for modifyId: {}, collateralId: {}, collateralNo: {}",
+                modifyId, collateralId, collateralNo);
+        try {
+            String result = modificationRepository.collateralModificationValidation(modifyId, collateralId,
+                    collateralNo);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error validating collateral modification for modifyId {}, collateralId {}: {}",
+                    modifyId, collateralId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
     }
 
     public Map<String, Object> getModificationById(String modifyId) {
@@ -224,4 +255,53 @@ public class ModificationService {
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
+
+    public String modEnvValidate(String envId) {
+        logger.info("Initiating mod env validate for envId: {}", envId);
+        try {
+            String result = modificationRepository.modEnvValidate(envId);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error validating mod env for envId {}: {}", envId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String modificationEnvValidate(String envId) {
+        return modEnvValidate(envId);
+    }
+
+    public String modEnvItemValidate(String itemType, String itemId) {
+        logger.info("Initiating mod env item validate for itemType: {}, itemId: {}", itemType, itemId);
+        try {
+            String result = modificationRepository.modEnvItemValidate(itemType, itemId);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error validating mod env item for itemType {}, itemId {}: {}", itemType, itemId,
+                    e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String modificationEnvItemValidate(String itemType, String itemId) {
+        return modEnvItemValidate(itemType, itemId);
+    }
+
+    public String modItemRemoveable(String itemList, String itemType, String envId) {
+        logger.info("Initiating mod item removeable for itemList: {}, itemType: {}, envId: {}", itemList, itemType,
+                envId);
+        try {
+            String result = modificationRepository.modItemRemoveable(itemList, itemType, envId);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error validating mod item removeable for itemList {}, itemType {}, envId {}: {}",
+                    itemList, itemType, envId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String modificationItemRemoveable(String itemList, String itemType, String envId) {
+        return modItemRemoveable(itemList, itemType, envId);
+    }
 }
+

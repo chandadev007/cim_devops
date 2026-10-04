@@ -506,40 +506,47 @@ public class ReconciliationRepository {
             String roleName) {
         int offset = (page - 1) * size;
         String sql = "SELECT Z.*, \r\n" + //
-                "       CASE \r\n" + //
+                "       CASE\r\n" + //
                 "         WHEN Z.REMAIN_DAY < 0 THEN 'Overdue ' || ABS(Z.REMAIN_DAY)\r\n" + //
-                "         WHEN Z.REMAIN_DAY = 0 THEN 'Expire Today' \r\n" + //
+                "         WHEN Z.REMAIN_DAY = 0 THEN 'Expire Today'\r\n" + //
                 "         ELSE 'Comming soon in ' || Z.REMAIN_DAY\r\n" + //
                 "       END AS STATUS\r\n" + //
                 "FROM (\r\n" + //
-                "  WITH BORROW_LIST AS \r\n" + //
-                "       (SELECT C.BORROW_ID, \r\n" + //
-                "               MAX(D.USER_ID) KEEP (DENSE_RANK FIRST ORDER BY D.DATE_TIME) AS USER_ID\r\n" + //
-                "        FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
-                "        WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
-                "        GROUP BY C.BORROW_ID)\r\n" + //
+                "  WITH BORROW_LIST AS\r\n" + //
+                "         (SELECT C.BORROW_ID,\r\n" + //
+                "                 MAX(D.USER_ID) KEEP (DENSE_RANK FIRST ORDER BY D.DATE_TIME) AS USER_ID\r\n" + //
+                "          FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
+                "          WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
+                "          GROUP BY C.BORROW_ID), \r\n" + //
+                "       ENV_LIST AS \r\n" + //
+                "         (SELECT X.BORROW_ID, \r\n" + //
+                "                 X.ENV_ID, \r\n" + //
+                "                 MAX(Y.ENV_NO) AS ENV_NO, \r\n" + //
+                "                 MAX(Y.CUSTOMER_CIF) AS CUSTOMER_CIF, \r\n" + //
+                "                 MAX(Y.CUSTOMER_NAME) AS CUSTOMER_NAME\r\n" + //
+                "          FROM CIM_BORROW_ITEM X LEFT JOIN CIM_ENVELOPE Y ON X.ENV_ID = Y.ENV_ID\r\n" + //
+                "          GROUP BY X.BORROW_ID, X.ENV_ID)\r\n" + //
                 "  SELECT A.BORROW_ID,\r\n" + //
                 "         TO_CHAR(MAX(A.EX_RETURN_DATE), 'YYYY-MM-DD') AS DUE_DATE,\r\n" + //
-                "         LISTAGG(E.ENV_NO, ', ') WITHIN GROUP (ORDER BY E.ENV_NO) AS ENV_NO, \r\n" + //
-                "         LISTAGG(E.CUSTOMER_CIF, ', ') WITHIN GROUP (ORDER BY E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
-                "         LISTAGG(E.CUSTOMER_NAME, ', ') WITHIN GROUP (ORDER BY E.CUSTOMER_NAME) AS CUSTOMER_NAME, \r\n"
+                "         LISTAGG(B.ENV_NO, ', ') WITHIN GROUP (ORDER BY B.ENV_NO) AS ENV_NO,\r\n" + //
+                "         LISTAGG(B.CUSTOMER_CIF, ', ') WITHIN GROUP (ORDER BY B.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
+                "         LISTAGG(B.CUSTOMER_NAME, ', ') WITHIN GROUP (ORDER BY B.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n"
                 + //
                 "         (TRUNC(MAX(EX_RETURN_DATE)) -TRUNC(SYSDATE)) AS REMAIN_DAY\r\n" + //
-                "  FROM CIM_BORROW A\r\n" + //
-                "  JOIN CIM_BORROW_ITEM B ON A.BORROW_ID = B.BORROW_ID\r\n" + //
-                "  JOIN CIM_ENVELOPE E ON E.ENV_ID = B.ENV_ID\r\n" + //
-                "  JOIN BORROW_LIST F ON A.BORROW_ID = F.BORROW_ID \r\n" + //
-                "  WHERE A.RETURNED = 0 AND A.STATUS = 10 \r\n" + //
+                "  FROM CIM_BORROW A \r\n" + //
+                "  JOIN ENV_LIST B ON A.BORROW_ID = B.BORROW_ID\r\n" + //
+                "  JOIN BORROW_LIST F ON A.BORROW_ID = F.BORROW_ID\r\n" + //
+                "  WHERE A.RETURNED = 0 AND A.STATUS = 10\r\n" + //
                 "        AND (TRUNC(EX_RETURN_DATE) -TRUNC(SYSDATE)) <= 30\r\n" + //
                 "        AND ((? = 'Admin') OR (? IN ('ICD_Inputter') AND F.USER_ID = ?)\r\n" + //
                 "                            OR (? IN ('CMD_Inputter') AND A.UNIT_CODE = ?)\r\n" + //
                 "                            OR (? IN ('CMD_Inputter', 'CMD_Authorizer', 'RMD_Inputter', 'RMD_Authorizer'))\r\n"
                 + //
                 "                            OR (? IN ('CSD_Inputter', 'CSD_Authorizer') AND A.BRANCH_ID = ?))\r\n" + //
-                "  GROUP BY A.BORROW_ID \r\n" + //
-                ")Z \r\n" + //
-                "ORDER BY Z.REMAIN_DAY ASC \r\n" + //
-                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+                "  GROUP BY A.BORROW_ID\r\n" + //
+                ")Z\r\n" + //
+                "ORDER BY Z.REMAIN_DAY ASC\r\n" + //
+                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY ";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
             Map<String, Object> map = new HashMap<>();
@@ -598,63 +605,76 @@ public class ReconciliationRepository {
                 "            'CIM_BORROW', 'Borrow',\r\n" + //
                 "            'CIM_RELEASE', 'Release',\r\n" + //
                 "            'CIM_BOX', 'Box',\r\n" + //
-                "            'CIM_CYCLE', 'Stock Cycle', \r\n" + //
+                "            'CIM_CYCLE', 'Stock Cycle',\r\n" + //
+                "            'CIM_CYCLE_ENVELOPE', 'Register', \r\n" + //
                 "            'Unknown')\r\n" + //
-                "       AS ENT_TYPE, \r\n" + //
-                "       A.TABLE_ID AS ENT_ID, \r\n" + //
-                "       DECODE (A.TABLE_NAME, \r\n" + //
+                "       AS ENT_TYPE,\r\n" + //
+                "       CASE\r\n" + //
+                "          WHEN A.TABLE_NAME = 'CIM_CYCLE_ENVELOPE' THEN\r\n" + //
+                "               (SELECT TO_CHAR(E.ENV_ID)\r\n" + //
+                "                FROM CIM_CYCLE_ENVELOPE E\r\n" + //
+                "                WHERE E.ID = A.TABLE_ID)\r\n" + //
+                "          WHEN TRIM(A.TABLE_NAME) IS NOT NULL THEN\r\n" + //
+                "               TO_CHAR(A.TABLE_ID)\r\n" + //
+                "          ELSE 'Unknown'\r\n" + //
+                "       END AS ENT_ID,\r\n" + //
+                "       DECODE (A.TABLE_NAME,\r\n" + //
                 "           'CIM_ENVELOPE', TO_CHAR((SELECT ENV_NO FROM CIM_ENVELOPE WHERE ENV_ID = A.TABLE_ID)),\r\n" + //
-                "           'CIM_MODIFICATION_REQUEST', TO_CHAR((SELECT ENV_NO FROM CIM_MODIFICATION_REQUEST CMR, CIM_ENVELOPE CE \r\n"
+                "           'CIM_MODIFICATION_REQUEST', TO_CHAR((SELECT ENV_NO FROM CIM_MODIFICATION_REQUEST CMR, CIM_ENVELOPE CE\r\n"
                 + //
                 "                                                WHERE CMR.ENV_ID = CE.ENV_ID AND CMR.MODIFY_ID = A.TABLE_ID)),\r\n"
                 + //
                 "           'CIM_BORROW', TO_CHAR((SELECT LISTAGG(CE.ENV_NO, ', ') WITHIN GROUP (ORDER BY CE.ENV_NO)\r\n"
                 + //
-                "                                  FROM CIM_ENVELOPE CE WHERE CE.ENV_ID IN \r\n" + //
-                "                                  (SELECT ENV_ID FROM CIM_BORROW_ITEM \r\n" + //
+                "                                  FROM CIM_ENVELOPE CE WHERE CE.ENV_ID IN\r\n" + //
+                "                                  (SELECT ENV_ID FROM CIM_BORROW_ITEM\r\n" + //
                 "                                  WHERE BORROW_ID = A.TABLE_ID\r\n" + //
-                "                                  GROUP BY ENV_ID))), \r\n" + //
+                "                                  GROUP BY ENV_ID))),\r\n" + //
                 "           'CIM_RELEASE', TO_CHAR((SELECT LISTAGG(CE.ENV_NO, ', ') WITHIN GROUP (ORDER BY CE.ENV_NO)\r\n"
                 + //
-                "                                  FROM CIM_ENVELOPE CE WHERE CE.ENV_ID IN \r\n" + //
-                "                                  (SELECT ENV_ID FROM CIM_RELEASE_ITEM \r\n" + //
+                "                                  FROM CIM_ENVELOPE CE WHERE CE.ENV_ID IN\r\n" + //
+                "                                  (SELECT ENV_ID FROM CIM_RELEASE_ITEM\r\n" + //
                 "                                   WHERE RELEASE_ID = A.TABLE_ID\r\n" + //
                 "                                   GROUP BY ENV_ID))),\r\n" + //
                 "           'CIM_BOX', TO_CHAR((SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = A.TABLE_ID)),\r\n" + //
                 "           'CIM_CYCLE', TO_CHAR((SELECT CYCLE_NO FROM CIM_CYCLE WHERE CYCLE_ID = A.TABLE_ID)), \r\n" + //
+                "           'CIM_CYCLE_ENVELOPE', TO_CHAR((SELECT ENV_NO FROM CIM_CYCLE_ENVELOPE WHERE ID = A.TABLE_ID)), \r\n"
+                + //
                 "           'Unknown'\r\n" + //
-                "       ) AS ENT_NO, \r\n" + //
-                "       DECODE (A.TABLE_NAME, \r\n" + //
+                "       ) AS ENT_NO,\r\n" + //
+                "       DECODE (A.TABLE_NAME,\r\n" + //
                 "           'CIM_ENVELOPE', TO_CHAR((SELECT CUSTOMER_NAME FROM CIM_ENVELOPE WHERE ENV_ID = A.TABLE_ID)),\r\n"
                 + //
-                "           'CIM_MODIFICATION_REQUEST', TO_CHAR((SELECT CE.CUSTOMER_NAME FROM CIM_MODIFICATION_REQUEST CMR, CIM_ENVELOPE CE \r\n"
+                "           'CIM_MODIFICATION_REQUEST', TO_CHAR((SELECT CE.CUSTOMER_NAME FROM CIM_MODIFICATION_REQUEST CMR, CIM_ENVELOPE CE\r\n"
                 + //
                 "                                                WHERE CMR.ENV_ID = CE.ENV_ID AND CMR.MODIFY_ID = A.TABLE_ID)),\r\n"
                 + //
                 "           'CIM_BORROW', TO_CHAR((SELECT LISTAGG(CE.CUSTOMER_NAME, ', ') WITHIN GROUP (ORDER BY CE.ENV_NO)\r\n"
                 + //
-                "                                  FROM CIM_ENVELOPE CE WHERE CE.ENV_ID IN \r\n" + //
-                "                                  (SELECT ENV_ID FROM CIM_BORROW_ITEM \r\n" + //
+                "                                  FROM CIM_ENVELOPE CE WHERE CE.ENV_ID IN\r\n" + //
+                "                                  (SELECT ENV_ID FROM CIM_BORROW_ITEM\r\n" + //
                 "                                  WHERE BORROW_ID = A.TABLE_ID\r\n" + //
-                "                                  GROUP BY ENV_ID))), \r\n" + //
+                "                                  GROUP BY ENV_ID))),\r\n" + //
                 "           'CIM_RELEASE', TO_CHAR((SELECT LISTAGG(CE.CUSTOMER_NAME, ', ') WITHIN GROUP (ORDER BY CE.ENV_NO)\r\n"
                 + //
-                "                                  FROM CIM_ENVELOPE CE WHERE CE.ENV_ID IN \r\n" + //
-                "                                  (SELECT ENV_ID FROM CIM_RELEASE_ITEM \r\n" + //
+                "                                  FROM CIM_ENVELOPE CE WHERE CE.ENV_ID IN\r\n" + //
+                "                                  (SELECT ENV_ID FROM CIM_RELEASE_ITEM\r\n" + //
                 "                                   WHERE RELEASE_ID = A.TABLE_ID\r\n" + //
                 "                                   GROUP BY ENV_ID))),\r\n" + //
                 "           'CIM_BOX', '',\r\n" + //
-                "           'CIM_CYCLE', '', \r\n" + //
+                "           'CIM_CYCLE', '',\r\n" + //
+                "           'CIM_CYCLE_ENVELOPE', TO_CHAR((SELECT CUSTOMER_NAME FROM CIM_CYCLE_ENVELOPE WHERE ID = A.TABLE_ID)), \r\n"
+                + //
                 "           'Unknown'\r\n" + //
-                "       ) AS CUSTOMER_NAME,  \r\n" + //
-                "       A.ACTION_TYPE, A.STATUS, \r\n" + //
+                "       ) AS CUSTOMER_NAME,\r\n" + //
+                "       A.ACTION_TYPE, A.STATUS,\r\n" + //
                 "       A.USER_NAME, TO_CHAR(A.DATE_TIME, 'YYYY-MM-DD HH24:MI:SS') AS DATE_TIME\r\n" + //
-                "FROM CIM_USER_LOG A \r\n" + //
+                "FROM CIM_USER_LOG A\r\n" + //
                 "WHERE ((? = 'Admin') OR (? IN ('ICD_Inputter', 'ICD_Authorizer') AND A.UNIT_CODE = ?)\r\n" + //
                 "                      OR (? IN ('CMD_Inputter', 'CMD_Authorizer', 'RMD_Inputter', 'RMD_Authorizer'))\r\n"
                 + //
                 "                      OR (? IN ('CSD_Inputter', 'CSD_Authorizer') AND A.BRANCH_ID = ?))\r\n" + //
-                "ORDER BY A.LOG_ID DESC \r\n" + //
+                "ORDER BY A.LOG_ID DESC\r\n" + //
                 "FETCH FIRST 10 ROW ONLY ";
 
         return jdbcTemplate.query(sql, (row, col) -> {

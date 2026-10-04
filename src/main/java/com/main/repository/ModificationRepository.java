@@ -41,6 +41,11 @@ public class ModificationRepository {
     private SimpleJdbcCall collateralModificationCreateCall;
     private SimpleJdbcCall mortgageModificationEditCall;
     private SimpleJdbcCall collateralModificationEditCall;
+    private SimpleJdbcCall collateralModificationUpdateNoCall;
+    private SimpleJdbcCall collateralModificationValidationCall;
+    private SimpleJdbcCall modEnvValidateCall;
+    private SimpleJdbcCall modEnvItemValidateCall;
+    private SimpleJdbcCall modItemRemoveableCall;
 
     public ModificationRepository(
             @Qualifier("applicationJdbcTemplate") JdbcTemplate jdbcTemplate) {
@@ -58,6 +63,13 @@ public class ModificationRepository {
         this.collateralModificationCreateCall = collateralModificationCreateCall("COLLATERAL_MODIFICATION_CREATE");
         this.mortgageModificationEditCall = mortgageModificationEditCall("MORTGAGE_MOFICATION_EDIT");
         this.collateralModificationEditCall = collateralModificationEditCall("COLLATERAL_MODIFICATION_EDIT");
+        this.collateralModificationUpdateNoCall = collateralModificationUpdateNoCall(
+                "COLLATERAL_MODIFICATION_UPDATE_NO");
+        this.collateralModificationValidationCall = collateralModificationValidationCall(
+                "COLLATERAL_MODIFICATION_VALIDATION");
+        this.modEnvValidateCall = modEnvValidateCall("MOD_ENV_VALIDATE");
+        this.modEnvItemValidateCall = modEnvItemValidateCall("MOD_ENV_ITEM_VALIDATE");
+        this.modItemRemoveableCall = modItemRemoveableCall("MOD_ITEM_REMOVEABLE");
     }
 
     private SimpleJdbcCall modificationCreateCall(String procedureName) {
@@ -112,6 +124,8 @@ public class ModificationRepository {
                 .declareParameters(
                         new SqlParameter("IN_MODIFY_ID", Types.VARCHAR),
                         new SqlParameter("IN_PHASE", Types.VARCHAR),
+                        new SqlParameter("IN_BOX_ID", Types.VARCHAR),
+                        new SqlParameter("IN_RECEIPT_SHEET", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
@@ -227,6 +241,63 @@ public class ModificationRepository {
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
+    private SimpleJdbcCall collateralModificationUpdateNoCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_MODIFY_ID", Types.VARCHAR),
+                        new SqlParameter("IN_COLLATERAL_ID", Types.VARCHAR),
+                        new SqlParameter("IN_COLLATERAL_NO", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall collateralModificationValidationCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_MODIFY_ID", Types.VARCHAR),
+                        new SqlParameter("IN_COLLATERAL_ID", Types.VARCHAR),
+                        new SqlParameter("IN_COLLATERAL_NO", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall modEnvValidateCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_ENV_ID", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall modEnvItemValidateCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_ITEM_TYPE", Types.VARCHAR),
+                        new SqlParameter("IN_ITEM_ID", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall modItemRemoveableCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_ITEM_LIST", Types.VARCHAR),
+                        new SqlParameter("IN_ITEM_TYPE", Types.VARCHAR),
+                        new SqlParameter("IN_ENV_ID", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
     public JdbcTemplate getJdbcTemplate() {
         return jdbcTemplate;
     }
@@ -299,10 +370,12 @@ public class ModificationRepository {
         }
     }
 
-    public String modificationApprove(String modifyId, String phase) {
+    public String modificationApprove(String modifyId, String phase, String boxId, String receiptSheet) {
         SqlParameterSource in = new MapSqlParameterSource()
                 .addValue("IN_MODIFY_ID", modifyId)
-                .addValue("IN_PHASE", phase);
+                .addValue("IN_PHASE", phase)
+                .addValue("IN_BOX_ID", boxId)
+                .addValue("IN_RECEIPT_SHEET", receiptSheet);
 
         Map<String, Object> responseMap = new HashMap<>();
         try {
@@ -476,6 +549,105 @@ public class ModificationRepository {
         }
     }
 
+    public String collateralModificationUpdateNo(String modifyId, String collateralId, String collateralNo) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_MODIFY_ID", modifyId)
+                .addValue("IN_COLLATERAL_ID", collateralId)
+                .addValue("IN_COLLATERAL_NO", collateralNo);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = collateralModificationUpdateNoCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String collateralModificationValidation(String modifyId, String collateralId, String collateralNo) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_MODIFY_ID", modifyId)
+                .addValue("IN_COLLATERAL_ID", collateralId)
+                .addValue("IN_COLLATERAL_NO", collateralNo);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = collateralModificationValidationCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String modEnvValidate(String envId) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_ENV_ID", envId);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = modEnvValidateCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String modificationEnvValidate(String envId) {
+        return modEnvValidate(envId);
+    }
+
+    public String modEnvItemValidate(String itemType, String itemId) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_ITEM_TYPE", itemType)
+                .addValue("IN_ITEM_ID", itemId);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = modEnvItemValidateCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String modificationEnvItemValidate(String itemType, String itemId) {
+        return modEnvItemValidate(itemType, itemId);
+    }
+
+    public String modItemRemoveable(String itemList, String itemType, String envId) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_ITEM_LIST", itemList)
+                .addValue("IN_ITEM_TYPE", itemType)
+                .addValue("IN_ENV_ID", envId);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = modItemRemoveableCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String modificationItemRemoveable(String itemList, String itemType, String envId) {
+        return modItemRemoveable(itemList, itemType, envId);
+    }
+
     public Map<String, Object> getModificationById(String modifyId) {
         String sql = "SELECT T.MODIFY_ID, T.ENV_ID, \r\n" + //
                 "       (SELECT ENV_NO FROM CIM_ENVELOPE WHERE ENV_ID = T.ENV_ID) AS ENV_NO, \r\n" + //
@@ -519,7 +691,7 @@ public class ModificationRepository {
                 + //
                 "       T.MORTGAGE_REF, T.QTY, T.ORIGINAL, T.TRUE_COPY, T.COPY_SIGN, T.COPY, T.MORTGAGE_STATUS\r\n" + //
                 "FROM CIM_MORTGAGE_MODIFICATION T \r\n" + //
-                "WHERE T.MODIFY_ID = ? ";
+                "WHERE T.MODIFY_ID = ? ORDER BY T.MORTGAGE_MOD_ID ASC";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
             Map<String, Object> mortgages = new HashMap<>();
@@ -546,7 +718,7 @@ public class ModificationRepository {
                 "       TO_CHAR(T.ISSUED_DATE, 'YYYY-MM-DD') AS ISSUED_DATE, \r\n" + //
                 "       T.T24_COLLATERAL_ID, T.COLLATERAL_STATUS\r\n" + //
                 "FROM CIM_COLLATERAL_MODIFICATION T \r\n" + //
-                "WHERE T.MODIFY_ID = ?";
+                "WHERE T.MODIFY_ID = ? ORDER BY T.COLLATERAL_MOD_ID ASC";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
             Map<String, Object> collateral = new HashMap<>();

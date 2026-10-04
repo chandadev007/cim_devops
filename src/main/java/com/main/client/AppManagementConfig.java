@@ -2,8 +2,10 @@ package com.main.client;
 
 import java.util.concurrent.TimeUnit;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import feign.Request;
 
+@Configuration 
 public class AppManagementConfig {
     @Bean
     Request.Options requestOptions() {
