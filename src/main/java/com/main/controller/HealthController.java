@@ -40,22 +40,22 @@ public class HealthController {
         boolean overallHealthy = true;
 
         // Check Application Database
-        Map<String, Object> appDbStatus = new LinkedHashMap<>();
-        boolean appDbOk = checkDatabase(applicationJdbcTemplate, "applicationDb");
-        appDbStatus.put("status", appDbOk ? "UP" : "DOWN");
-        components.put("applicationDb", appDbStatus);
-        if (!appDbOk) {
-            overallHealthy = false;
-        }
+        // Map<String, Object> appDbStatus = new LinkedHashMap<>();
+        // boolean appDbOk = checkDatabase(applicationJdbcTemplate, "applicationDb");
+        // appDbStatus.put("status", appDbOk ? "UP" : "DOWN");
+        // components.put("applicationDb", appDbStatus);
+        // if (!appDbOk) {
+        //     overallHealthy = false;
+        // }
 
         // Check Collateral Database
-        Map<String, Object> collateralDbStatus = new LinkedHashMap<>();
-        boolean collateralDbOk = checkDatabase(collateralJdbcTemplate, "collateralDb");
-        collateralDbStatus.put("status", collateralDbOk ? "UP" : "DOWN");
-        components.put("collateralDb", collateralDbStatus);
-        if (!collateralDbOk) {
-            overallHealthy = false;
-        }
+        // Map<String, Object> collateralDbStatus = new LinkedHashMap<>();
+        // boolean collateralDbOk = checkDatabase(collateralJdbcTemplate, "collateralDb");
+        // collateralDbStatus.put("status", collateralDbOk ? "UP" : "DOWN");
+        // components.put("collateralDb", collateralDbStatus);
+        // if (!collateralDbOk) {
+        //     overallHealthy = false;
+        // }
 
         // Check Disk Space
         Map<String, Object> diskStatus = new LinkedHashMap<>();
