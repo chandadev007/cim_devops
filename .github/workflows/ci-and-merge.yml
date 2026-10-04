@@ -1,0 +1,66 @@
+name: CI & Auto-Merge to Main
+
+on:
+  push:
+    branches:
+      - dev
+
+permissions:
+  contents: write
+
+jobs:
+  # -----------------------------------------------------------
+  # Job 1: Run your tests, linters, and build
+  # -----------------------------------------------------------
+  ci:
+    name: Run Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout dev branch
+        uses: actions/checkout@v4
+
+      # --- REPLACE WITH YOUR PROJECT RUNTIME SETUP ---
+      # Example: Node.js (swap out for Python, Go, Java, etc.)
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run CI checks
+        run: |
+          npm run lint --if-present
+          npm test
+          npm run build --if-present
+
+  # -----------------------------------------------------------
+  # Job 2: Merge into main only if 'ci' succeeded
+  # -----------------------------------------------------------
+  auto-merge:
+    name: Merge dev into main
+    needs: ci
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0 # Fetches full history so git merge succeeds
+
+      - name: Configure Git Bot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Fetch dev and merge
+        run: |
+          git fetch origin dev:dev
+          git merge dev --no-ff -m "chore: auto-merge dev to main after passing CI [skip ci]"
+
+      - name: Push to main
+        run: |
+          git push origin main
