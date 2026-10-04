@@ -28,10 +28,9 @@ public class DailyTaskScheduler {
         this.t24Service = t24Service;
     }
 
-    // Runs every day at 6:00:00 AM
-    @Scheduled(cron = "0 0 6 * * ?", zone = "Asia/Phnom_Penh")
+    @Scheduled(cron = "${cim.scheduler.daily-task.cron}", zone = "${cim.scheduler.daily-task.zone}")
     public void runDaily() {
-        logger.info("Daily scheduled task started at 6:00 AM");
+        logger.info("Daily scheduled task started");
         try {
             List<Map<String, Object>> cimList = reconciliationService.getCollateralListFromCIM();
             List<Map<String, Object>> t24List = t24Service.getCollateralListFromT24();
@@ -230,6 +229,7 @@ public class DailyTaskScheduler {
         }
     }
 
+    @SuppressWarnings("unchecked")
     private <T> void initToDB(T data) {
         if (data != null) {
             for (Map<String, Object> item : (List<Map<String, Object>>) data) {

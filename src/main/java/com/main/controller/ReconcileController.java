@@ -6,11 +6,8 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
-import com.main.model.Pagination;
 import com.main.model.TemplateResponse;
 import com.main.model.TemplateResponseWithPagination;
 import com.main.service.EnvelopeService;
@@ -36,19 +33,19 @@ public class ReconcileController {
     // cim_701: reconciliation dashboard
     public ResponseEntity<?> cim_701(JsonNode data) {
         try {
-            String search = data.path("search").asText("");
-            String status = data.path("status").asText("");
-            String reconcileDate = data.path("reconcileDate").asText("");
+            String search = data.path("search").asString("");
+            String status = data.path("status").asString("");
+            String reconcileDate = data.path("reconcileDate").asString("");
 
             Map<String, Object> reconciliations = reconciliationService.reconcileDashboard(search, status,
                     reconcileDate);
-            TemplateResponse<Map<String, Object>> response = buildResponse(reconciliations,
+            TemplateResponse<Map<String, Object>> response = utilities.buildResponse(reconciliations,
                     "Process executed successfully");
 
-            return ok(response);
+            return utilities.ok(response);
         } catch (Exception e) {
             log.error("Error processing cim_701 (reconciliation dashboard)", e);
-            return internalError();
+            return utilities.internalError();
         }
     }
 
@@ -58,51 +55,52 @@ public class ReconcileController {
             int page = data.path("pageIndex").asInt(1);
             int size = data.path("pageSize").asInt(10);
 
-            String search = data.path("search").asText("");
-            String status = data.path("status").asText("");
-            String reconcileDate = data.path("reconcileDate").asText("");
+            String search = data.path("search").asString("");
+            String status = data.path("status").asString("");
+            String reconcileDate = data.path("reconcileDate").asString("");
 
             List<Map<String, Object>> reconciliations = reconciliationService.listPageReconciliation(page, size,
                     search, status, reconcileDate);
             int count = reconciliationService.countReconciliation(search, status, reconcileDate);
-            TemplateResponseWithPagination<List<Map<String, Object>>> response = buildPagedResponse(reconciliations,
+            TemplateResponseWithPagination<List<Map<String, Object>>> response = utilities.buildPagedResponse(
+                    reconciliations,
                     count, page, size, "Process executed successfully");
 
-            return ok(response);
+            return utilities.ok(response);
         } catch (Exception e) {
             log.error("Error processing cim_702 (list page reconciliation)", e);
-            return internalError();
+            return utilities.internalError();
         }
     }
 
     // cim_703: reconcile detail
     public ResponseEntity<?> cim_703(JsonNode data) {
         try {
-            String customerCif = data.path("customerCif").asText();
-            String reconcileDate = data.path("reconcileDate").asText();
-            if (isBlank(customerCif)) {
-                return failure("Customer CIF is required.");
+            String customerCif = data.path("customerCif").asString();
+            String reconcileDate = data.path("reconcileDate").asString();
+            if (utilities.isBlank(customerCif)) {
+                return utilities.failure("Customer CIF is required.");
             }
             List<Map<String, Object>> details = reconciliationService.getReconcileDetailByCif(customerCif,
                     reconcileDate);
-            TemplateResponse<List<Map<String, Object>>> response = buildResponse(details,
+            TemplateResponse<List<Map<String, Object>>> response = utilities.buildResponse(details,
                     "Process executed successfully");
 
-            return ok(response);
+            return utilities.ok(response);
         } catch (Exception e) {
             log.error("Error processing cim_703 (reconcile detail)", e);
-            return internalError();
+            return utilities.internalError();
         }
     }
 
     // cim_801: Dashboard count
     public ResponseEntity<?> cim_801(JsonNode data, String userId, String branchId, String unitCode, String roleName) {
         try {
-            String search = data.path("search").asText();
-            String type = data.path("type").asText();
-            String reconcileSearch = data.path("reconcileSearch").asText();
-            String recolcileStatus = data.path("recolcileStatus").asText();
-            String reconcileDate = data.path("reconcileDate").asText();
+            String search = data.path("search").asString();
+            String type = data.path("type").asString();
+            String reconcileSearch = data.path("reconcileSearch").asString();
+            String recolcileStatus = data.path("recolcileStatus").asString();
+            String reconcileDate = data.path("reconcileDate").asString();
 
             Map<String, Object> result = reconciliationService.getDashboardCount(branchId, unitCode, userId, roleName);
             Map<String, Object> reconcileResult = reconciliationService.reconcileDashboard(reconcileSearch,
@@ -115,12 +113,12 @@ public class ReconcileController {
             result.put("countReconcile", (Integer.parseInt(reconcileResult.get("mismatchCount").toString())
                     + Integer.parseInt(reconcileResult.get("missingCount").toString())));
 
-            TemplateResponse<Map<String, Object>> response = buildResponse(result,
+            TemplateResponse<Map<String, Object>> response = utilities.buildResponse(result,
                     "Process executed successfully");
-            return ok(response);
+            return utilities.ok(response);
         } catch (Exception e) {
             log.error("Error processing cim_801 (dashboard count)", e);
-            return internalError();
+            return utilities.internalError();
         }
     }
 
@@ -139,70 +137,12 @@ public class ReconcileController {
             responseData.put("borrowAlert", reconciliations);
             responseData.put("lastAction", reconciliationService.getDashbaordLastAction(branchId, unitCode, roleName));
 
-            TemplateResponseWithPagination<Map<String, Object>> response = buildPagedResponse(responseData,
+            TemplateResponseWithPagination<Map<String, Object>> response = utilities.buildPagedResponse(responseData,
                     count, page, size, "Process executed successfully");
-            return ok(response);
+            return utilities.ok(response);
         } catch (Exception e) {
             log.error("Error processing cim_802 (borrow alert page)", e);
-            return internalError();
+            return utilities.internalError();
         }
-    }
-
-    private <T> TemplateResponseWithPagination<T> buildPagedResponse(T data, int count, int page, int size,
-            String message) {
-
-        Pagination pagination = new Pagination();
-        if (count != 0) {
-            int totalPages = size > 0 ? count / size : 0;
-            if (size > 0 && count % size > 0) {
-                totalPages++;
-            }
-            pagination.setTotalPages(totalPages);
-            pagination.setPageIndex(page);
-            pagination.setPageSize(size);
-            pagination.setFirstPage(1);
-            pagination.setLastPage(totalPages);
-            pagination.setTotalElements(count);
-        } else {
-            pagination.setTotalPages(0);
-            pagination.setPageIndex(page);
-            pagination.setPageSize(size);
-            pagination.setFirstPage(1);
-            pagination.setLastPage(0);
-            pagination.setTotalElements(0);
-        }
-
-        TemplateResponseWithPagination<T> response = new TemplateResponseWithPagination<>();
-        response.setError("0");
-        response.setErrorDetail(message);
-        response.setData(data);
-        response.setPageable(pagination);
-        return response;
-    }
-
-    private <T> TemplateResponse<T> buildResponse(T data, String message) {
-        TemplateResponse<T> response = new TemplateResponse<>();
-        response.setError("0");
-        response.setErrorDetail(message);
-        response.setData(data);
-        return response;
-    }
-
-    private boolean isBlank(String s) {
-        return s == null || s.trim().isEmpty();
-    }
-
-    private ResponseEntity<?> ok(Object body) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(body);
-    }
-
-    private ResponseEntity<?> failure(String detail) {
-        return ok(Map.of("error", "1", "errorDetail", detail == null ? "" : detail));
-    }
-
-    private ResponseEntity<?> internalError() {
-        return ResponseEntity.status(HttpStatus.OK)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(utilities.buildErrorJson("Error Internal Server"));
     }
 }

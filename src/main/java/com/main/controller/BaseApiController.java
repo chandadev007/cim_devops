@@ -3,13 +3,10 @@ package com.main.controller;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,8 +15,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-
-import com.main.model.UserInchargeApp;
 import com.main.model.UserInformation;
 import com.main.model.UserRole;
 import com.main.service.AppManagementGateWay;
@@ -31,6 +26,7 @@ import com.main.service.ReconciliationService;
 import com.main.service.ReleaseService;
 import com.main.service.StockCycleService;
 import com.main.service.T24Service;
+import com.main.utils.HmacJsonSigner;
 import com.main.utils.Utilities;
 
 import tools.jackson.databind.JsonNode;
@@ -46,6 +42,9 @@ public class BaseApiController {
         // Role
         @Value("${cim.role.admin}")
         private String roleAdmin;
+
+        @Value("${cim.role.scanner}")
+        private String roleScanner;
 
         @Value("${cim.role.icd-inputter}")
         private String roleIcdInputter;
@@ -92,7 +91,8 @@ public class BaseApiController {
                         Utilities utilities, EnvelopeService envelopeService, T24Service t24Service,
                         BoxService boxService, StockCycleService stockCycleService, BorrowService borrowService,
                         ReleaseService releaseService, ModificationService modificationService,
-                        ReconciliationService reconciliationService) {
+                        ReconciliationService reconciliationService, HmacJsonSigner hmacJsonSigner,
+                        @Value("${cim.hmac.secret-key:}") String hmacKey) {
                 this.appManagementGateWay = appManagementGateWay;
                 this.utilities = utilities;
 
@@ -101,12 +101,15 @@ public class BaseApiController {
                 this.envelopeController = new EnvelopeController(utilities, envelopeService);
                 this.boxController = new BoxController(utilities, boxService, envelopeService);
                 this.stockCycleController = new StockCycleController(utilities, stockCycleService);
-                this.borrowController = new BorrowController(utilities, borrowService, envelopeService);
-                this.releaseController = new ReleaseController(utilities, releaseService, envelopeService);
+                this.borrowController = new BorrowController(utilities, borrowService, envelopeService,
+                                modificationService);
+                this.releaseController = new ReleaseController(utilities, releaseService, envelopeService,
+                                borrowService, modificationService);
                 this.modificationController = new ModificationController(utilities, modificationService,
                                 envelopeService);
                 this.reconcileController = new ReconcileController(utilities, reconciliationService, envelopeService);
-                this.mbController = new MBController(utilities, stockCycleService, stockCycleController);
+                this.mbController = new MBController(utilities, stockCycleService, stockCycleController,
+                                hmacJsonSigner, hmacKey);
         }
 
         // WEB app api
@@ -126,27 +129,29 @@ public class BaseApiController {
 
                         // Efficient Null/Presence Check
                         if (header == null || data == null || !data.has("userInfo")) {
-                                return badRequest("Invalid Information");
+                                return utilities.badRequest("Invalid Information");
                         }
 
-                        String userId = data.at("/userInfo/employeeId").asText(null);
-                        msgId = header.path("msgId").asText(null);
+                        String userId = data.path("userInfo").path("employeeId").asString(null);
+                        msgId = header.path("msgId").asString(null);
                         if (userId == null || msgId == null) {
-                                return badRequest("Missing employeeId or msgId");
+                                return utilities.badRequest("Missing employeeId or msgId");
                         }
 
                         // channel
-                        String channel = header.path("param").asText();
+                        String channel = header.path("param").asString();
                         JsonNode tokenNode = null;
                         if ("MOBILE".equalsIgnoreCase(channel)) {
                                 String userInfo = appManagementGateWay.getUserInfoByUserId(userId);
                                 tokenNode = objectMapper.readTree(userInfo);
+                                if (!"0".equalsIgnoreCase(tokenNode.path("error").asString())) {
+                                        return ResponseEntity.status(HttpStatus.OK).body(userInfo);
+                                }
                         } else {
                                 // Token Validation
                                 String userInfo = appManagementGateWay.tokenValidation(userId, token);
                                 tokenNode = objectMapper.readTree(userInfo);
-
-                                if (!"0".equalsIgnoreCase(tokenNode.path("error").asText(""))) {
+                                if (!"0".equalsIgnoreCase(tokenNode.path("error").asString())) {
                                         return ResponseEntity.status(HttpStatus.OK).body(userInfo);
                                 }
                         }
@@ -156,13 +161,13 @@ public class BaseApiController {
                                         UserInformation.class);
 
                         List<UserRole> userRoles = Optional.ofNullable(userInfornation)
-                                        .map(UserInformation::getData)
+                                        .map(info -> info.getData())
                                         .map(userData -> userData.getApplications())
+                                        .orElse(Collections.emptyList())
                                         .stream()
-                                        .flatMap(List::stream)
-                                        .filter(app -> appCode.equalsIgnoreCase(app.getAppCode()))
+                                        .filter(app -> app != null && appCode.equalsIgnoreCase(app.getAppCode()))
                                         .findFirst()
-                                        .map(UserInchargeApp::getRoles)
+                                        .map(app -> app.getRoles())
                                         .orElse(Collections.emptyList());
 
                         // get user name
@@ -172,10 +177,10 @@ public class BaseApiController {
                         JsonNode tokenDataNode = tokenNode.path("data");
                         if (tokenDataNode != null && !tokenDataNode.isEmpty() && tokenDataNode.has("userInfo")) {
                                 JsonNode userNode = tokenDataNode.path("userInfo");
-                                String lastName = userNode.path("lastName").asText("").trim();
-                                String firstName = userNode.path("firstName").asText("").trim();
-                                branchId = userNode.path("branchId").asText();
-                                unitCode = userNode.path("unit").asText();
+                                String lastName = userNode.path("lastName").asString("").trim();
+                                String firstName = userNode.path("firstName").asString("").trim();
+                                branchId = userNode.path("branchId").asString();
+                                unitCode = userNode.path("unit").asString();
 
                                 userName = lastName + " " + firstName;
                         }
@@ -183,28 +188,38 @@ public class BaseApiController {
                         return switch (msgId) {
 
                                 // cimb_001 : Cycle List For MB Page
-                                case "cimb_001" -> mbController.cimb_001(data);
+                                case "cimb_001" -> mbController.cimb_001(data, userId,
+                                                utilities.getFirstRole(userRoles, roleAdmin, roleScanner));
 
                                 // cimb_002 : cycle detail MB
                                 case "cimb_002" -> mbController.cimb_002(data);
 
-                                // cimb_003 : cycle submit MB
-                                case "cimb_003" -> mbController.cimb_003(data, branchId, unitCode, userId, userName);
-
                                 // cimb_004 : envelop found MB
-                                case "cimb_004" -> mbController.cimb_004(data, branchId, unitCode, userId, userName);
+                                case "cimb_004" -> utilities.hasAnyRole(userRoles, roleAdmin, roleScanner)
+                                                ? mbController.cimb_004(data, branchId, unitCode, userId,
+                                                                userName)
+                                                : utilities.forbidden();
 
                                 // cimb_005 : envelop not found MB
-                                case "cimb_005" -> mbController.cimb_005(data, branchId, unitCode, userId, userName);
+                                case "cimb_005" -> utilities.hasAnyRole(userRoles, roleAdmin, roleScanner)
+                                                ? mbController.cimb_005(data, branchId, unitCode, userId, userName)
+                                                : utilities.forbidden();
 
                                 // cimb_006 : envelop missing MB
-                                case "cimb_006" -> mbController.cimb_006(data, branchId, unitCode, userId, userName);
+                                case "cimb_006" -> utilities.hasAnyRole(userRoles, roleAdmin, roleScanner)
+                                                ? mbController.cimb_006(data, branchId, unitCode, userId, userName)
+                                                : utilities.forbidden();
 
                                 // cimb_007: envelope by boxId and cycleId
                                 case "cimb_007" -> mbController.cimb_007(data);
 
                                 // cimb_008: envelope detail by cycleId, boxId and envId
                                 case "cimb_008" -> mbController.cimb_008(data);
+
+                                // cimb_009: undo envelope scaned
+                                case "cimb_009" -> utilities.hasAnyRole(userRoles, roleAdmin, roleScanner)
+                                                ? mbController.cimb_009(data, branchId, unitCode, userId, userName)
+                                                : utilities.forbidden();
 
                                 // cim_001 : GET LIST STAFF BY UNIT
                                 case "cim_001" -> utilitiesController.cim_001(data, unitCode);
@@ -217,7 +232,8 @@ public class BaseApiController {
 
                                 // cim_004 : GET ACTIVE BOX
                                 case "cim_004" ->
-                                        utilitiesController.cim_004(data, branchId, getFirstRole(userRoles, roleAdmin));
+                                        utilitiesController.cim_004(data, branchId,
+                                                        utilities.getFirstRole(userRoles, roleAdmin));
 
                                 // cim_005 : GET LIST UNIT
                                 case "cim_005" -> utilitiesController.cim_005(data);
@@ -227,7 +243,8 @@ public class BaseApiController {
 
                                 // cim_007 : GET LIST VAULT
                                 case "cim_007" ->
-                                        utilitiesController.cim_007(data, branchId, getFirstRole(userRoles, roleAdmin));
+                                        utilitiesController.cim_007(data, branchId,
+                                                        utilities.getFirstRole(userRoles, roleAdmin));
 
                                 // cim_008 : GET LIST ENVELOPE BY CIF
                                 case "cim_008" -> utilitiesController.cim_008(data);
@@ -236,352 +253,367 @@ public class BaseApiController {
                                 case "cim_009" -> utilitiesController.cim_009(data);
 
                                 // cim_101 : ENVELOPE_CREATE
-                                case "cim_101" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                case "cim_101" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? envelopeController.cim_101(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_102 : ENVELOPE_EDIT
-                                case "cim_102" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                case "cim_102" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? envelopeController.cim_102(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_103 : ENVELOPE_DETAIL
                                 case "cim_103" -> envelopeController.cim_103(data);
 
                                 // cim_104 : ENVELOPE_LIST
                                 case "cim_104" -> envelopeController.cim_104(data, branchId, unitCode, userId,
-                                                getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer, roleCsdInputter,
+                                                utilities.getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer,
+                                                                roleCsdInputter,
                                                                 roleCmdAuthorizer,
                                                                 roleCmdInputter, roleIcdAuthorizer, roleIcdInputter));
 
                                 // cim_105 : Envelope approve by ICD_Authorizer
-                                case "cim_105" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                case "cim_105" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
                                                 ? envelopeController.cim_105(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_106 : Envelope reject by ICD_Authorizer
-                                case "cim_106" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                case "cim_106" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
                                                 ? envelopeController.cim_106(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_107 : Envelope approve by CMD_Inputter
-                                case "cim_107" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                case "cim_107" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
                                                 ? envelopeController.cim_107(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_108 : Envelope reject by CMD_Inputter
-                                case "cim_108" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                case "cim_108" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
                                                 ? envelopeController.cim_108(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_109 : Envelope approve by CMD_Authorizer
-                                case "cim_109" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                case "cim_109" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
                                                 ? envelopeController.cim_109(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_110 : Envelope reject by CMD_Authorizer
-                                case "cim_110" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                case "cim_110" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
                                                 ? envelopeController.cim_110(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_111 : Envelope approve by CSD_Inputter
-                                case "cim_111" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                case "cim_111" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
                                                 ? envelopeController.cim_111(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_112 : Envelope reject by CSD_Inputter
-                                case "cim_112" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                case "cim_112" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
                                                 ? envelopeController.cim_112(data, branchId, unitCode, userId,
                                                                 userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_113 : Envelope approve by CSD_Authorizer
-                                case "cim_113" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                case "cim_113" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? envelopeController.cim_113(data, branchId, unitCode, userId,
                                                                 userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_114 : Envelope reject by CSD_Authorizer
-                                case "cim_114" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                case "cim_114" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? envelopeController.cim_114(data, branchId, unitCode, userId,
                                                                 userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_115 : Get list of envelopes my request
                                 case "cim_115" -> envelopeController.cim_115(data, userId, branchId, unitCode,
-                                                getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer, roleCsdInputter,
+                                                utilities.getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer,
+                                                                roleCsdInputter,
                                                                 roleCmdAuthorizer,
                                                                 roleCmdInputter, roleIcdAuthorizer, roleIcdInputter));
 
                                 // cim_116 : Get list of envelopes approval
                                 case "cim_116" -> envelopeController.cim_116(data, userId, branchId, unitCode,
-                                                getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer, roleCsdInputter,
+                                                utilities.getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer,
+                                                                roleCsdInputter,
                                                                 roleCmdAuthorizer,
                                                                 roleCmdInputter, roleIcdAuthorizer));
 
                                 // cim_201: create new box
-                                case "cim_201" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter, roleCsdAuthorizer)
-                                                ? boxController.cim_201(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                case "cim_201" ->
+                                        utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter, roleCsdAuthorizer)
+                                                        ? boxController.cim_201(data, branchId, unitCode, userId,
+                                                                        userName)
+                                                        : utilities.forbidden();
 
-                                // cim_202: get list of box
-                                case "cim_202" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter, roleCsdAuthorizer)
-                                                ? boxController.cim_202(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                // cim_202: update box
+                                case "cim_202" ->
+                                        utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter, roleCsdAuthorizer)
+                                                        ? boxController.cim_202(data, branchId, unitCode, userId,
+                                                                        userName)
+                                                        : utilities.forbidden();
 
                                 // cim_203: get detail of box
-                                case "cim_203" -> boxController.cim_203(data, branchId, unitCode, userId, userName);
+                                case "cim_203" -> boxController.cim_203(data);
 
                                 // cim_204: Box page
                                 case "cim_204" -> boxController.cim_204(data, branchId,
-                                                getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer, roleCsdInputter));
+                                                utilities.getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer,
+                                                                roleCsdInputter));
 
                                 // cim_301: create new stock cycle
-                                case "cim_301" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter, roleCsdAuthorizer,
-                                                roleRmdInputter, roleRmdAuthorizer)
+                                case "cim_301" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter,
+                                                roleCsdAuthorizer, roleRmdInputter, roleRmdAuthorizer)
                                                                 ? stockCycleController.cim_301(data, branchId, unitCode,
                                                                                 userId,
                                                                                 userName)
-                                                                : forbidden();
+                                                                : utilities.forbidden();
 
                                 // cim_302: edit stock cycle
-                                case "cim_302" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter, roleCsdAuthorizer,
-                                                roleRmdInputter, roleRmdAuthorizer)
+                                case "cim_302" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter,
+                                                roleCsdAuthorizer, roleRmdInputter, roleRmdAuthorizer)
                                                                 ? stockCycleController.cim_302(data,
                                                                                 branchId, unitCode, userId, userName)
-                                                                : forbidden();
+                                                                : utilities.forbidden();
 
                                 // cim_303: get detail of stock cycle
                                 case "cim_303" -> stockCycleController.cim_303(data);
 
                                 // cim_304: get list of stock cycle
                                 case "cim_304" -> stockCycleController.cim_304(data, branchId,
-                                                getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer,
+                                                utilities.getFirstRole(userRoles, roleAdmin, roleCsdAuthorizer,
                                                                 roleCsdInputter, roleRmdInputter, roleRmdAuthorizer));
 
                                 // cim_305: approve stock cycle
-                                case "cim_305" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                case "cim_305" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? stockCycleController.cim_305(data, branchId, unitCode, userId,
                                                                 userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_306: reject stock cycle
-                                case "cim_306" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                case "cim_306" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? stockCycleController.cim_306(data, branchId, unitCode, userId,
                                                                 userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_307: list envelop by box id
                                 case "cim_307" -> stockCycleController.cim_307(data);
 
+                                // cim_308 : cycle submit MB
+                                case "cim_308" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter,
+                                                roleCsdAuthorizer, roleRmdInputter, roleRmdAuthorizer)
+                                                                ? mbController.cimb_003(data, branchId, unitCode,
+                                                                                userId, userName)
+                                                                : utilities.forbidden();
+
                                 // cim_401: borrow create
-                                case "cim_401" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                case "cim_401" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? borrowController.cim_401(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_402: borrow detail
                                 case "cim_402" -> borrowController.cim_402(data);
 
                                 // cim_403: borrow approve by ICD_Authorizer
-                                case "cim_403" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                case "cim_403" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
                                                 ? borrowController.cim_403(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_404: borrow reject by ICD_Authorizer
-                                case "cim_404" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                case "cim_404" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
                                                 ? borrowController.cim_404(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_405: borrow approve by CMD_Inputter
-                                case "cim_405" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                case "cim_405" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
                                                 ? borrowController.cim_405(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_406: borrow reject by CMD_Inputter
-                                case "cim_406" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                case "cim_406" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
                                                 ? borrowController.cim_406(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_407: borrow approve by CMD_Authorizer
-                                case "cim_407" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                case "cim_407" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
                                                 ? borrowController.cim_407(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_408: borrow reject by CMD_Authorizer
-                                case "cim_408" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                case "cim_408" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
                                                 ? borrowController.cim_408(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_409: borrow approve by CSD_Inputter
-                                case "cim_409" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                case "cim_409" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
                                                 ? borrowController.cim_409(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_410: borrow reject by CSD_Inputter
-                                case "cim_410" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                case "cim_410" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
                                                 ? borrowController.cim_410(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_411: borrow approve by CSD_Authorizer
-                                case "cim_411" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                case "cim_411" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? borrowController.cim_411(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_412: borrow reject by CSD_Authorizer
-                                case "cim_412" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                case "cim_412" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? borrowController.cim_412(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_413: Borrow update
-                                case "cim_413" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                case "cim_413" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? borrowController.cim_413(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_414: borrow return by ICD_Authorizer
-                                case "cim_414" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                case "cim_414" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? borrowController.cim_414(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_501: release create
-                                case "cim_501" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                case "cim_501" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? releaseController.cim_501(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_502: release by user
                                 case "cim_502" -> releaseController.cim_502(data);
 
                                 // cim_503: release update
-                                case "cim_503" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                case "cim_503" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? releaseController.cim_503(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_504: release approve by ICD_Authorizer
-                                case "cim_504" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                case "cim_504" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
                                                 ? releaseController.cim_504(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_505: release reject by ICD_Authorizer
-                                case "cim_505" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                case "cim_505" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
                                                 ? releaseController.cim_505(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_506: release approve by CMD_Inputter
-                                case "cim_506" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                case "cim_506" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
                                                 ? releaseController.cim_506(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_507: release reject by CMD_Inputter
-                                case "cim_507" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                case "cim_507" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
                                                 ? releaseController.cim_507(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_508: release approve by CMD_Authorizer
-                                case "cim_508" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                case "cim_508" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
                                                 ? releaseController.cim_508(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_509: release reject by CMD_Authorizer
-                                case "cim_509" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                case "cim_509" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
                                                 ? releaseController.cim_509(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_510: release approve by CSD_Inputter
-                                case "cim_510" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                case "cim_510" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
                                                 ? releaseController.cim_510(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_511: release reject by CSD_Inputter
-                                case "cim_511" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                case "cim_511" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
                                                 ? releaseController.cim_511(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_512: release approve by CSD_Authorizer
-                                case "cim_512" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                case "cim_512" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? releaseController.cim_512(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_513: release reject by CSD_Authorizer
-                                case "cim_513" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                case "cim_513" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? releaseController.cim_513(data, branchId, unitCode, userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_600: modification get envelope by envNo
                                 case "cim_600" -> modificationController.cim_600(data);
 
                                 // cim_601: modification create
-                                case "cim_601" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                case "cim_601" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? modificationController.cim_601(data, branchId, unitCode, userId,
                                                                 userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_602: modification update
-                                case "cim_602" -> hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
+                                case "cim_602" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdInputter)
                                                 ? modificationController.cim_602(data, branchId, unitCode, userId,
                                                                 userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_603: modification detail
                                 case "cim_603" -> modificationController.cim_603(data);
 
                                 // cim_604: modification approve by ICD_Authorizer
-                                case "cim_604" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                case "cim_604" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
                                                 ? modificationController.cim_604(data, branchId, unitCode,
                                                                 userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_605: modification reject by ICD_Authorizer
-                                case "cim_605" -> hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
+                                case "cim_605" -> utilities.hasAnyRole(userRoles, roleAdmin, roleIcdAuthorizer)
                                                 ? modificationController.cim_605(data, branchId, unitCode,
                                                                 userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_606: modification checked by CMD_Inputter
-                                case "cim_606" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                case "cim_606" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
                                                 ? modificationController.cim_606(data, branchId, unitCode,
                                                                 userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_607: modification reject by CMD_Inputter
-                                case "cim_607" -> hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
+                                case "cim_607" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdInputter)
                                                 ? modificationController.cim_607(data, branchId, unitCode,
                                                                 userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_608: modification approve by CMD_Authorizer
-                                case "cim_608" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                case "cim_608" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
                                                 ? modificationController.cim_608(data, branchId, unitCode,
                                                                 userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_609: modification reject by CMD_Authorizer
-                                case "cim_609" -> hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
+                                case "cim_609" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCmdAuthorizer)
                                                 ? modificationController.cim_609(data, branchId, unitCode,
                                                                 userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_610: modification approve by CSD_Inputter
-                                case "cim_610" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                case "cim_610" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
                                                 ? modificationController.cim_610(data, branchId, unitCode,
                                                                 userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_611: modification reject by CSD_Inputter
-                                case "cim_611" -> hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
+                                case "cim_611" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdInputter)
                                                 ? modificationController.cim_611(data, branchId, unitCode,
                                                                 userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_612: modification approve by CSD_Authorizer
-                                case "cim_612" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                case "cim_612" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? modificationController.cim_612(data, branchId, unitCode,
                                                                 userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_613: modification reject by CSD_Authorizer
-                                case "cim_613" -> hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
+                                case "cim_613" -> utilities.hasAnyRole(userRoles, roleAdmin, roleCsdAuthorizer)
                                                 ? modificationController.cim_613(data, branchId, unitCode,
                                                                 userId, userName)
-                                                : forbidden();
+                                                : utilities.forbidden();
 
                                 // cim_701: reconciliation dashboard
                                 case "cim_701" -> reconcileController.cim_701(data);
@@ -594,66 +626,27 @@ public class BaseApiController {
 
                                 // cim_801: count approval of envelope
                                 case "cim_801" -> reconcileController.cim_801(data, userId, branchId, unitCode,
-                                                getFirstRole(userRoles, roleAdmin, roleIcdInputter, roleIcdAuthorizer,
+                                                utilities.getFirstRole(userRoles, roleAdmin, roleIcdInputter,
+                                                                roleIcdAuthorizer,
                                                                 roleRmdInputter, roleRmdAuthorizer,
                                                                 roleCmdInputter, roleCmdAuthorizer,
                                                                 roleCsdInputter, roleCsdAuthorizer));
 
                                 // cim_802: Dashboard Page
                                 case "cim_802" -> reconcileController.cim_802(data, userId, branchId, unitCode,
-                                                getFirstRole(userRoles, roleAdmin, roleIcdInputter, roleIcdAuthorizer,
+                                                utilities.getFirstRole(userRoles, roleAdmin, roleIcdInputter,
+                                                                roleIcdAuthorizer,
                                                                 roleRmdInputter, roleRmdAuthorizer,
                                                                 roleCmdInputter, roleCmdAuthorizer,
                                                                 roleCsdInputter, roleCsdAuthorizer));
 
-                                default -> badRequest("The process are not matching");
+                                default -> utilities.badRequest("The process are not matching");
                         };
                 } catch (
 
                 Exception e) {
                         log.error("Error processing /doProcess request (msgId={})", msgId, e);
-                        return internalError();
+                        return utilities.internalError();
                 }
-        }
-
-        private boolean hasAnyRole(List<UserRole> userRoles, String... allowedRoles) {
-                if (userRoles == null || userRoles.isEmpty()) {
-                        return false;
-                }
-                Set<String> allowed = Set.of(allowedRoles);
-                return userRoles.stream()
-                                .map(UserRole::getRoleCode)
-                                .filter(java.util.Objects::nonNull)
-                                .anyMatch(roleCode -> allowed.stream().anyMatch(roleCode::equalsIgnoreCase));
-        }
-
-        private String getFirstRole(List<UserRole> userRoles, String... allowedRoles) {
-                if (userRoles == null || userRoles.isEmpty()) {
-                        return "";
-                }
-                Set<String> allowed = Set.of(allowedRoles);
-                return userRoles.stream()
-                                .map(UserRole::getRoleCode)
-                                .filter(java.util.Objects::nonNull)
-                                .findFirst()
-                                .filter(roleCode -> allowed.stream().anyMatch(roleCode::equalsIgnoreCase))
-                                .orElse("");
-        }
-
-        private ResponseEntity<?> forbidden() {
-                return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
-                                .body(utilities.buildErrorJson("You don't have permission to perform this action"));
-        }
-
-        private ResponseEntity<?> badRequest(String message) {
-                return ResponseEntity.status(HttpStatus.OK)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .body(utilities.buildErrorJson(message));
-        }
-
-        private ResponseEntity<?> internalError() {
-                return ResponseEntity.status(HttpStatus.OK)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .body(utilities.buildErrorJson("Error Internal Server"));
         }
 }

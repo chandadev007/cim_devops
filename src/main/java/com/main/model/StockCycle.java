@@ -14,6 +14,7 @@ public class StockCycle {
     private String description;
 
     private String grossCapacity;
+    private String grossStoredEnv;
     private String grossFound;
     private String grossNotFound;
     private String grossOut;
@@ -104,6 +105,14 @@ public class StockCycle {
 
     public void setGrossCapacity(String grossCapacity) {
         this.grossCapacity = grossCapacity;
+    }
+
+    public String getGrossStoredEnv() {
+        return grossStoredEnv;
+    }
+
+    public void setGrossStoredEnv(String grossStoredEnv) {
+        this.grossStoredEnv = grossStoredEnv;
     }
 
     public String getGrossFound() {

@@ -36,17 +36,6 @@ spring:
 server:
   port: 8091
   address: 0.0.0.0
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-  endpoint:
-    health:
-      show-details: always
-
-
 fiegn:
   client:
     config:
@@ -59,7 +48,6 @@ fiegn:
       fileManagementUploadClient:
         connect-timeout: 5000
         read-timeout: 5000
-
 cim:
   app-management:
     host: http://10.195.55.55:9002/BIDC/AppManagement/doProcess
@@ -67,8 +55,17 @@ cim:
   file-management:
     app-code: CIM
 
+  hmac:
+    secret-key: cim_hmac_2026
+
+  scheduler:
+    daily-task:
+      cron: "0 01 08 * * ?"
+      zone: "Asia/Phnom_Penh"
+    
   role:
     admin: Admin
+    scanner: Scanner
     icd-inputter: ICD_Inputter
     icd-authorizer: ICD_Authorizer
     cmd-inputter: CMD_Inputter
@@ -77,4 +74,4 @@ cim:
     csd-authorizer: CSD_Authorizer
     rmd-inputter: RMD_Inputter
     rmd-authorizer: RMD_Authorizer
-    
+  

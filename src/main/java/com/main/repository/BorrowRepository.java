@@ -40,6 +40,7 @@ public class BorrowRepository {
     private SimpleJdbcCall borrowEditCall;
     private SimpleJdbcCall borrowItemEditCall;
     private SimpleJdbcCall borrowReturnCall;
+    private SimpleJdbcCall borrowEnvValidateCall;
 
     public BorrowRepository(
             @Qualifier("applicationJdbcTemplate") JdbcTemplate jdbcTemplate) {
@@ -56,6 +57,7 @@ public class BorrowRepository {
         this.borrowEditCall = borrowEditCall("BORROW_EDIT");
         this.borrowItemEditCall = borrowItemEditCall("BORROW_ITEM_EDIT");
         this.borrowReturnCall = borrowReturnCall("BORROW_RETURN");
+        this.borrowEnvValidateCall = borrowEnvValidateCall("BORROW_ENV_VALIDATE");
     }
 
     private SimpleJdbcCall borrowCreateCall(String procedureName) {
@@ -170,6 +172,17 @@ public class BorrowRepository {
                 .withProcedureName(procedureName)
                 .declareParameters(
                         new SqlParameter("IN_BORROW_ID", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall borrowEnvValidateCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_ENV_ID", Types.VARCHAR),
+                        new SqlParameter("IN_MAIN_ID", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
@@ -342,6 +355,27 @@ public class BorrowRepository {
             return String.format("{\"p_result\": \"exception: %s\"}",
                     e.getMessage().replace("\"", "\\\""));
         }
+    }
+
+    public String borrowEnvValidate(String envId, String mainId) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_ENV_ID", envId)
+                .addValue("IN_MAIN_ID", mainId);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = borrowEnvValidateCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String borrowEnvValidate(String envId) {
+        return borrowEnvValidate(envId, null);
     }
 
     public Map<String, Object> getBorrowById(String borrowId) {

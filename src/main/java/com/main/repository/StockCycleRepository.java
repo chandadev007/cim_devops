@@ -44,6 +44,11 @@ public class StockCycleRepository {
     private SimpleJdbcCall cycleUserLogCall;
     private SimpleJdbcCall cycleSubmitCall;
     private SimpleJdbcCall cycleEnvStatusCall;
+    private SimpleJdbcCall cycleEnvUndoCall;
+    private SimpleJdbcCall cycleEnvUserLogCall;
+    private SimpleJdbcCall cycleItemValidateCall;
+    private SimpleJdbcCall cycleBoxValidateCall;
+    private SimpleJdbcCall cycleEnvEditValidateCall;
 
     public StockCycleRepository(
             @Qualifier("applicationJdbcTemplate") JdbcTemplate jdbcTemplate) {
@@ -63,6 +68,11 @@ public class StockCycleRepository {
         this.cycleUserLogCall = cycleUserLogCall("CYCLE_USER_LOG");
         this.cycleSubmitCall = cycleSubmitCall("CYCLE_SUBMIT");
         this.cycleEnvStatusCall = cycleEnvStatusCall("CYCLE_ENV_STATUS");
+        this.cycleEnvUndoCall = cycleEnvUndoCall("CYCLE_ENV_UNDO");
+        this.cycleEnvUserLogCall = cycleEnvUserLogCall("CYCLE_ENV_USER_LOG");
+        this.cycleItemValidateCall = cycleItemValidateCall("CYCLE_ITEM_VALIDATE");
+        this.cycleBoxValidateCall = cycleBoxValidateCall("CYCLE_BOX_VALIDATE");
+        this.cycleEnvEditValidateCall = cycleEnvEditValidateCall("CYCLE_ENV_EDIT_VALIDATE");
     }
 
     private SimpleJdbcCall cycleCreateCall(String procedureName) {
@@ -137,6 +147,18 @@ public class StockCycleRepository {
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
+    private SimpleJdbcCall cycleEnvUndoCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_CYCLE_ID", Types.VARCHAR),
+                        new SqlParameter("IN_BOX_ID", Types.VARCHAR),
+                        new SqlParameter("IN_ENV_ID", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
     private SimpleJdbcCall cycleMembersCreateCall(String procedureName) {
         return new SimpleJdbcCall(jdbcTemplate)
                 .withSchemaName(dbSchema)
@@ -203,6 +225,56 @@ public class StockCycleRepository {
                         new SqlParameter("IN_DESCRIPTION", Types.VARCHAR),
                         new SqlParameter("IN_BRANCH_ID", Types.VARCHAR),
                         new SqlParameter("IN_UNIT_CODE", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall cycleEnvUserLogCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_ID", Types.VARCHAR),
+                        new SqlParameter("IN_USER_ID", Types.VARCHAR),
+                        new SqlParameter("IN_USER_NAME", Types.VARCHAR),
+                        new SqlParameter("IN_ACTION_TYPE", Types.VARCHAR),
+                        new SqlParameter("IN_COMMENT", Types.NVARCHAR),
+                        new SqlParameter("IN_DESCRIPTION", Types.VARCHAR),
+                        new SqlParameter("IN_BRANCH_ID", Types.VARCHAR),
+                        new SqlParameter("IN_UNIT_CODE", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall cycleItemValidateCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_BOX_ID", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR),
+                        new SqlOutParameter("P_OUT_MESSAGE", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall cycleBoxValidateCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_BOX_ID", Types.VARCHAR),
+                        new SqlOutParameter("P_RESULT", Types.VARCHAR));
+    }
+
+    private SimpleJdbcCall cycleEnvEditValidateCall(String procedureName) {
+        return new SimpleJdbcCall(jdbcTemplate)
+                .withSchemaName(dbSchema)
+                .withCatalogName(catalogName)
+                .withProcedureName(procedureName)
+                .declareParameters(
+                        new SqlParameter("IN_CYCLE_ID", Types.VARCHAR),
+                        new SqlParameter("IN_BOX_ID", Types.VARCHAR),
+                        new SqlParameter("IN_STATUS", Types.VARCHAR),
                         new SqlOutParameter("P_RESULT", Types.VARCHAR));
     }
 
@@ -376,6 +448,24 @@ public class StockCycleRepository {
         }
     }
 
+    public String cycleEnvUndo(String cycleId, String boxId, String envId) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_CYCLE_ID", cycleId)
+                .addValue("IN_BOX_ID", boxId)
+                .addValue("IN_ENV_ID", envId);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = cycleEnvUndoCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
     public String cycleUserLog(String cycleId, String userId, String userName, String actionType, String comment,
             String description, String branchId, String unitCode) {
         SqlParameterSource in = new MapSqlParameterSource()
@@ -391,6 +481,81 @@ public class StockCycleRepository {
         Map<String, Object> responseMap = new HashMap<>();
         try {
             Map<String, Object> out = cycleUserLogCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String cycleEnvUserLog(String id, String userId, String userName, String actionType, String comment,
+            String description, String branchId, String unitCode) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_ID", id)
+                .addValue("IN_USER_ID", userId)
+                .addValue("IN_USER_NAME", userName)
+                .addValue("IN_ACTION_TYPE", actionType)
+                .addValue("IN_COMMENT", comment)
+                .addValue("IN_DESCRIPTION", description)
+                .addValue("IN_BRANCH_ID", branchId)
+                .addValue("IN_UNIT_CODE", unitCode);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = cycleEnvUserLogCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String cycleItemValidate(String boxId) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_BOX_ID", boxId);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = cycleItemValidateCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            responseMap.put("p_out_message", out.get("P_OUT_MESSAGE"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\", \"p_out_message\": null}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String cycleBoxValidate(String boxId) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_BOX_ID", boxId);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = cycleBoxValidateCall.execute(in);
+            responseMap.put("p_result", out.get("P_RESULT"));
+            return objectMapper.writeValueAsString(responseMap);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return String.format("{\"p_result\": \"exception: %s\"}",
+                    e.getMessage().replace("\"", "\\\""));
+        }
+    }
+
+    public String cycleEnvEditValidate(String cycleId, String boxId, String status) {
+        SqlParameterSource in = new MapSqlParameterSource()
+                .addValue("IN_CYCLE_ID", cycleId)
+                .addValue("IN_BOX_ID", boxId)
+                .addValue("IN_STATUS", status);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        try {
+            Map<String, Object> out = cycleEnvEditValidateCall.execute(in);
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
@@ -433,7 +598,7 @@ public class StockCycleRepository {
                 "      AND ((TRIM(?) IS NULL) OR (T.STATUS = ?))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(T.START_DATE, 'YYYY-MM-DD') <= ?))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(T.END_DATE, 'YYYY-MM-DD') >= ?))\r\n" + //
-                "      AND (? IN ('Admin', 'RMD_Inputter', 'RMD_Authorizer') OR (? IN ('CDS_Inputter', 'CSD_Authorizer') AND T.BRANCH_ID = ?))\r\n"
+                "      AND (? IN ('Admin', 'RMD_Inputter', 'RMD_Authorizer') OR (? IN ('CSD_Inputter', 'CSD_Authorizer') AND T.BRANCH_ID = ?))\r\n"
                 + //
                 "ORDER BY T.CYCLE_ID DESC \r\n" + //
                 "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
@@ -463,7 +628,7 @@ public class StockCycleRepository {
                 "      AND ((TRIM(?) IS NULL) OR (T.STATUS = ?))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(T.START_DATE, 'YYYY-MM-DD') <= ?))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(T.END_DATE, 'YYYY-MM-DD') >= ?))\r\n" + //
-                "      AND (? IN ('Admin', 'RMD_Inputter', 'RMD_Authorizer') OR (? IN ('CDS_Inputter', 'CSD_Authorizer') AND T.BRANCH_ID = ?))";
+                "      AND (? IN ('Admin', 'RMD_Inputter', 'RMD_Authorizer') OR (? IN ('CSD_Inputter', 'CSD_Authorizer') AND T.BRANCH_ID = ?))";
 
         return jdbcTemplate.queryForObject(sql, Integer.class, search, search, status, status, startDate, startDate,
                 endDate, endDate, roleName, roleName,
@@ -498,6 +663,7 @@ public class StockCycleRepository {
             stockCycle.setDescription(rs.getString("DESCRIPTION"));
 
             stockCycle.setGrossCapacity(rs.getString("TOTAL_CAPACITY"));
+            stockCycle.setGrossStoredEnv(rs.getString("TOTAL_CAPACITY"));
             stockCycle.setGrossFound(rs.getString("TOTAL_FOUND"));
             stockCycle.setGrossNotFound(rs.getString("TOTAL_NOT_FOUND"));
             stockCycle.setGrossOut(rs.getString("TOTAL_OUT"));
@@ -546,6 +712,7 @@ public class StockCycleRepository {
             box.put("boxId", rs.getString("BOX_ID"));
             box.put("boxNo", rs.getString("BOX_NO"));
             box.put("capacity", rs.getString("CAPACITY"));
+            box.put("storedEnv", rs.getString("CAPACITY"));
             box.put("found", rs.getString("FOUND"));
             box.put("out", rs.getString("OUT"));
             box.put("notFound", rs.getString("NOT_FOUND"));
@@ -600,28 +767,35 @@ public class StockCycleRepository {
     }
 
     public List<Map<String, Object>> getCycleForMBPage(int page, int size, String search, String fromDate,
-            String toDate) {
+            String toDate, String roleName, String userId) {
         int offset = (page - 1) * size;
-        String sql = "SELECT * FROM (\r\n" + //
-                "  SELECT A.CYCLE_ID, MAX(A.CYCLE_NO) AS CYCLE_NO, \r\n" + //
-                "         MAX(A.STATUS) AS STATUS, \r\n" + //
-                "         LISTAGG(C.BOX_NO, ', ') WITHIN GROUP (ORDER BY C.BOX_ID, C.BOX_NO) AS BOXES, \r\n" + //
-                "         COUNT(C.CYCLE_BOX_ID) AS TOTAL_BOX, \r\n" + //
-                "         COUNT(CASE WHEN C.STATUS = 2 THEN 1 ELSE 0 END) AS FOUND_BOX, \r\n" + //
-                "         MAX(B.USER_NAME) KEEP (DENSE_RANK LAST ORDER BY B.DATE_TIME) AS USER_NAME, \r\n" + //
+        String sql = "WITH USER_LOG AS (SELECT TABLE_ID, \r\n" + //
+                "                         MAX(USER_NAME) KEEP (DENSE_RANK LAST ORDER BY DATE_TIME) AS USER_NAME,\r\n" + //
+                "                         TO_CHAR(MAX(DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
+                "                         MAX(DATE_TIME) AS DATE_TIME\r\n" + //
+                "                  FROM CIM_USER_LOG\r\n" + //
+                "                  WHERE TABLE_NAME = 'CIM_CYCLE' GROUP BY TABLE_ID)\r\n" + //
+                "SELECT * FROM (\r\n" + //
+                "  SELECT A.CYCLE_ID, MAX(A.CYCLE_NO) AS CYCLE_NO,\r\n" + //
+                "         MAX(A.STATUS) AS STATUS,\r\n" + //
+                "         LISTAGG(C.BOX_NO, ', ') WITHIN GROUP (ORDER BY C.BOX_ID, C.BOX_NO) AS BOXES,\r\n" + //
+                "         COUNT(*) AS TOTAL_BOX,\r\n" + //
+                "         SUM(CASE WHEN C.STATUS = 2 THEN 1 ELSE 0 END) AS FOUND_BOX,\r\n" + //
+                "         MAX(B.USER_NAME) KEEP (DENSE_RANK LAST ORDER BY B.DATE_TIME) AS USER_NAME,\r\n" + //
                 "         TO_CHAR(MAX(B.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
                 "         MAX(B.DATE_TIME) AS DATE_TIME\r\n" + //
-                "  FROM CIM_CYCLE A LEFT JOIN CIM_USER_LOG B ON A.CYCLE_ID = B.TABLE_ID \r\n" + //
-                "                   JOIN CIM_CYCLE_BOXES C ON A.CYCLE_ID = C.CYCLE_ID\r\n" + //
-                "  WHERE B.TABLE_NAME = 'CIM_CYCLE' \r\n" + //
-                "  GROUP BY A.CYCLE_ID \r\n" + //
+                "  FROM CIM_CYCLE A LEFT JOIN USER_LOG B ON A.CYCLE_ID = B.TABLE_ID\r\n" + //
+                "                   LEFT JOIN CIM_CYCLE_BOXES C ON A.CYCLE_ID = C.CYCLE_ID\r\n" + //
+                "  GROUP BY A.CYCLE_ID\r\n" + //
                 ")\r\n" + //
                 "WHERE 1 = 1\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(DATE_TIME, 'YYYY-MM-DD') >= ?))    --FROM_DATE\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(DATE_TIME, 'YYYY-MM-DD') <= ?))    --TO_DATE\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (LOWER(CYCLE_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
-                "                              OR (LOWER(BOXES) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "ORDER BY DATE_TIME DESC \r\n" + //
+                "                              OR (LOWER(BOXES) LIKE '%' || LOWER(?) || '%')) \r\n" + //
+                "      AND ((? = 'Admin') OR (? = 'Scanner' AND CYCLE_ID IN (SELECT CYCLE_ID FROM CIM_CYCLE_MEMBERS WHERE MEMBER_ID = ?)))\r\n"
+                + //
+                "ORDER BY DATE_TIME DESC\r\n" + //
                 "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY ";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
@@ -637,10 +811,10 @@ public class StockCycleRepository {
             cycle.put("submittedDate", rs.getString("SUBMITTED_DATE"));
 
             return cycle;
-        }, fromDate, fromDate, toDate, toDate, search, search, search, offset, size);
+        }, fromDate, fromDate, toDate, toDate, search, search, search, roleName, roleName, userId, offset, size);
     }
 
-    public int countCycleForMBPage(String search, String fromDate, String toDate) {
+    public int countCycleForMBPage(String search, String fromDate, String toDate, String roleName, String userId) {
         String sql = "SELECT COUNT(*) AS COUNT_VALUE FROM (\r\n" + //
                 "  SELECT A.CYCLE_ID, MAX(A.CYCLE_NO) AS CYCLE_NO, \r\n" + //
                 "         MAX(A.STATUS) AS STATUS, \r\n" + //
@@ -659,13 +833,15 @@ public class StockCycleRepository {
                 "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(DATE_TIME, 'YYYY-MM-DD') >= ?))    --FROM_DATE\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(DATE_TIME, 'YYYY-MM-DD') <= ?))    --TO_DATE\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (LOWER(CYCLE_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
-                "                              OR (LOWER(BOXES) LIKE '%' || LOWER(?) || '%'))";
+                "                              OR (LOWER(BOXES) LIKE '%' || LOWER(?) || '%')) \r\n" + //
+                "      AND ((? = 'Admin') OR (? = 'Scanner' AND CYCLE_ID IN (SELECT CYCLE_ID FROM CIM_CYCLE_MEMBERS WHERE MEMBER_ID = ?)))";
 
         return jdbcTemplate.queryForObject(sql, Integer.class, fromDate, fromDate, toDate, toDate, search, search,
-                search);
+                search, roleName, roleName, userId);
     }
 
-    public Map<String, Object> getMBDashboard(String search, String fromDate, String toDate) {
+    public Map<String, Object> getMBDashboard(String search, String fromDate, String toDate, String roleName,
+            String userId) {
         String sql = "SELECT COUNT(*) AS TOTAL_CYCLE, \r\n" + //
                 "       SUM(CASE WHEN STATUS = 1 THEN 1 ELSE 0 END) AS TOTAL_ACTIVE, \r\n" + //
                 "       SUM(CASE WHEN STATUS = 2 THEN 1 ELSE 0 END) AS TOTAL_COMPLETE, \r\n" + //
@@ -689,7 +865,8 @@ public class StockCycleRepository {
                 "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(DATE_TIME, 'YYYY-MM-DD') >= ?))    --FROM_DATE\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(DATE_TIME, 'YYYY-MM-DD') <= ?))    --TO_DATE\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (LOWER(CYCLE_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
-                "                              OR (LOWER(BOXES) LIKE '%' || LOWER(?) || '%'))";
+                "                              OR (LOWER(BOXES) LIKE '%' || LOWER(?) || '%')) \r\n" + //
+                "      AND ((? = 'Admin') OR (? = 'Scanner' AND CYCLE_ID IN (SELECT CYCLE_ID FROM CIM_CYCLE_MEMBERS WHERE MEMBER_ID = ?)))";
 
         Map<String, Object> map = new HashMap<>();
         jdbcTemplate.query(sql, (rs, rowNum) -> {
@@ -701,33 +878,34 @@ public class StockCycleRepository {
             map.put("rejectedCount", rs.getInt("TOTAL_REJECT"));
 
             return null;
-        }, fromDate, fromDate, toDate, toDate, search, search, search);
+        }, fromDate, fromDate, toDate, toDate, search, search, search, roleName, roleName, userId);
         return map;
     }
 
     public List<Map<String, Object>> getListEnvelopByBoxCycle(int page, int size, String cycleId, String boxId) {
         int offset = (page - 1) * size;
         String sql = "WITH \r\n" + //
-                "  USER_ACTION AS \r\n" + //
-                "    (SELECT A.CYCLE_ID, \r\n" + //
-                "             MAX(B.USER_NAME) KEEP (DENSE_RANK LAST ORDER BY B.DATE_TIME) AS USER_NAME, \r\n" + //
-                "             MAX(B.DATE_TIME) AS DATE_TIME\r\n" + //
-                "     FROM CIM_CYCLE A LEFT JOIN CIM_USER_LOG B ON A.CYCLE_ID = B.TABLE_ID  \r\n" + //
-                "     WHERE B.TABLE_NAME = 'CIM_CYCLE' \r\n" + //
-                "           AND B.ACTION_TYPE = 'SCAN' \r\n" + //
-                "     GROUP BY A.CYCLE_ID)\r\n" + //
-                "SELECT T.ENV_ID, T.ENV_NO, \r\n" + //
-                "       T.CUSTOMER_CIF, T.CUSTOMER_NAME, \r\n" + //
-                "       T.STATUS, T.SCAN_STATUS, \r\n" + //
-                "       TO_CHAR(T.RECEIVE_DATE, 'YYYY-MM-DD') AS RECEIVE_DATE, \r\n" + //
-                "       TO_CHAR(T.REGISTER_DATE, 'YYYY-MM-DD') AS REGISTER_DATE, \r\n" + //
-                "       T.RECEIPT_SHEET, \r\n" + //
-                "       (SELECT USER_NAME FROM USER_ACTION WHERE CYCLE_ID = T.CYCLE_ID) AS ACTION_BY, \r\n" + //
-                "       (SELECT TO_CHAR(DATE_TIME, 'YYYY-MM-DD') FROM USER_ACTION WHERE CYCLE_ID = T.CYCLE_ID) AS ACTION_DATE \r\n"
+                "  USER_ACTION AS\r\n" + //
+                "    (SELECT A.ID,\r\n" + //
+                "            MAX(B.USER_NAME) KEEP (DENSE_RANK LAST ORDER BY B.DATE_TIME) AS USER_NAME,\r\n" + //
+                "            MAX(B.DATE_TIME) AS DATE_TIME, \r\n" + //
+                "            MAX(B.ACTION_TYPE) KEEP (DENSE_RANK LAST ORDER BY B.ACTION_TYPE) AS ACTION_TYPE\r\n" + //
+                "     FROM CIM_CYCLE_ENVELOPE A LEFT JOIN CIM_USER_LOG B ON A.ID = B.TABLE_ID\r\n" + //
+                "     WHERE B.TABLE_NAME = 'CIM_CYCLE_ENVELOPE'\r\n" + //
+                "     GROUP BY A.ID)\r\n" + //
+                "SELECT T.ENV_ID, T.ENV_NO,\r\n" + //
+                "       T.CUSTOMER_CIF, T.CUSTOMER_NAME,\r\n" + //
+                "       T.STATUS, T.SCAN_STATUS,\r\n" + //
+                "       TO_CHAR(T.RECEIVE_DATE, 'YYYY-MM-DD') AS RECEIVE_DATE,\r\n" + //
+                "       TO_CHAR(T.REGISTER_DATE, 'YYYY-MM-DD') AS REGISTER_DATE,\r\n" + //
+                "       T.RECEIPT_SHEET,\r\n" + //
+                "       (SELECT USER_NAME FROM USER_ACTION WHERE ID = T.ID AND ACTION_TYPE = 'SCAN') AS ACTION_BY,\r\n"
                 + //
-                "FROM CIM_CYCLE_ENVELOPE T \r\n" + //
-                "WHERE T.CYCLE_ID = ? AND BOX_ID = ? \r\n" + //
-                "ORDER BY T.ENV_ID ASC \r\n" + //
+                "       (SELECT TO_CHAR(DATE_TIME, 'YYYY-MM-DD') FROM USER_ACTION WHERE ID = T.ID AND ACTION_TYPE = 'SCAN') AS ACTION_DATE\r\n"
+                + //
+                "FROM CIM_CYCLE_ENVELOPE T\r\n" + //
+                "WHERE T.CYCLE_ID = ? AND BOX_ID = ?\r\n" + //
+                "ORDER BY T.ENV_ID ASC\r\n" + //
                 "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
@@ -752,24 +930,12 @@ public class StockCycleRepository {
     public int countListEnvelopByBoxCycle(String cycleId, String boxId) {
         String sql = "SELECT COUNT(*) AS TOTAL_COUNT \r\n" + //
                 "FROM (\r\n" + //
-                "  WITH \r\n" + //
-                "    USER_ACTION AS \r\n" + //
-                "      (SELECT A.CYCLE_ID, \r\n" + //
-                "               MAX(B.USER_NAME) KEEP (DENSE_RANK LAST ORDER BY B.DATE_TIME) AS USER_NAME, \r\n" + //
-                "               MAX(B.DATE_TIME) AS DATE_TIME\r\n" + //
-                "       FROM CIM_CYCLE A LEFT JOIN CIM_USER_LOG B ON A.CYCLE_ID = B.TABLE_ID  \r\n" + //
-                "       WHERE B.TABLE_NAME = 'CIM_CYCLE' \r\n" + //
-                "             AND B.ACTION_TYPE = 'SCAN' \r\n" + //
-                "       GROUP BY A.CYCLE_ID)\r\n" + //
                 "  SELECT T.ENV_ID, T.ENV_NO, \r\n" + //
                 "         T.CUSTOMER_CIF, T.CUSTOMER_NAME, \r\n" + //
                 "         T.STATUS, T.SCAN_STATUS, \r\n" + //
                 "         TO_CHAR(T.RECEIVE_DATE, 'YYYY-MM-DD') AS RECEIVE_DATE, \r\n" + //
                 "         TO_CHAR(T.REGISTER_DATE, 'YYYY-MM-DD') AS REGISTER_DATE, \r\n" + //
-                "         T.RECEIPT_SHEET, \r\n" + //
-                "         (SELECT USER_NAME FROM USER_ACTION WHERE CYCLE_ID = T.CYCLE_ID) AS ACTION_BY, \r\n" + //
-                "         (SELECT TO_CHAR(DATE_TIME, 'YYYY-MM-DD') FROM USER_ACTION WHERE CYCLE_ID = T.CYCLE_ID) AS ACTION_DATE \r\n"
-                + //
+                "         T.RECEIPT_SHEET \r\n" + //
                 "  FROM CIM_CYCLE_ENVELOPE T \r\n" + //
                 "  WHERE T.CYCLE_ID = ? AND BOX_ID = ? \r\n" + //
                 ")\r\n" + //
@@ -781,9 +947,9 @@ public class StockCycleRepository {
             String search) {
         int offset = (page - 1) * size;
         String sql = "SELECT T.CYCLE_ID, T.BOX_ID, T.ENV_ID,\r\n" + //
-                "       T.ENV_NO, T.CUSTOMER_CIF, T.CUSTOMER_NAME\r\n" + //
+                "       T.ENV_NO, T.CUSTOMER_CIF, T.CUSTOMER_NAME, T.SCAN_STATUS, T.COMMENTED\r\n" + //
                 "FROM CIM_CYCLE_ENVELOPE T, CIM_CYCLE_BOXES V\r\n" + //
-                "WHERE T.BOX_ID = V.BOX_ID\r\n" + //
+                "WHERE T.BOX_ID = V.BOX_ID AND T.CYCLE_ID = V.CYCLE_ID\r\n" + //
                 "      AND T.CYCLE_ID = ? AND T.BOX_ID = ? \r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (LOWER(T.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (LOWER(T.CUSTOMER_CIF) LIKE '%' || LOWER(?) || '%')\r\n" + //
@@ -797,7 +963,9 @@ public class StockCycleRepository {
             map.put("envId", rs.getString("ENV_ID"));
             map.put("ENV_NO", rs.getString("ENV_NO"));
             map.put("customerCif", rs.getString("CUSTOMER_CIF"));
-            map.put("CUSTOMER_NAME", rs.getString("CUSTOMER_NAME"));
+            map.put("customerName", rs.getString("CUSTOMER_NAME"));
+            map.put("scanStatus", rs.getString("SCAN_STATUS"));
+            map.put("comment", rs.getString("COMMENTED"));
 
             return map;
         }, cycleId, boxId, search, search, search, search, offset, size);
@@ -806,7 +974,7 @@ public class StockCycleRepository {
     public int countListEnevelopeByBoxId(String cycleId, String boxId, String search) {
         String sql = "SELECT COUNT(*) AS TOTAL_VALUE\r\n" + //
                 "FROM CIM_CYCLE_ENVELOPE T, CIM_CYCLE_BOXES V \r\n" + //
-                "WHERE T.BOX_ID = V.BOX_ID\r\n" + //
+                "WHERE T.BOX_ID = V.BOX_ID AND T.CYCLE_ID = V.CYCLE_ID\r\n" + //
                 "      AND T.CYCLE_ID = ? AND T.BOX_ID = ? \r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (LOWER(T.ENV_NO) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (LOWER(T.CUSTOMER_CIF) LIKE '%' || LOWER(?) || '%')\r\n" + //
@@ -840,27 +1008,59 @@ public class StockCycleRepository {
 
     public Map<String, Object> getEnvelopeDetail(String cycleId, String boxId, String envId) {
         String sql = "SELECT T.CYCLE_ID, T.BOX_ID, T.ENV_ID, \r\n" + //
-                        "       T.ENV_ID, T.ENV_NO, \r\n" + //
-                        "       T.CUSTOMER_CIF, T.CUSTOMER_NAME, \r\n" + //
-                        "       T.STATUS, \r\n" + //
-                        "       T.SCAN_STATUS, \r\n" + //
-                        "       (SELECT SUM(AMOUNT_VALUATION) FROM CIM_CYCLE_COLLATERAL WHERE ENV_ID = T.ENV_ID) AS ESTIMATE_VALUE\r\n" + //
-                        "FROM CIM_CYCLE_ENVELOPE T  \r\n" + //
-                        "WHERE CYCLE_ID = ? AND BOX_ID = ? AND ENV_ID = ?";
+                "       T.ENV_ID, T.ENV_NO, \r\n" + //
+                "       T.CUSTOMER_CIF, T.CUSTOMER_NAME, \r\n" + //
+                "       T.STATUS, \r\n" + //
+                "       T.SCAN_STATUS, T.COMMENTED, \r\n" + //
+                "       (SELECT SUM(AMOUNT_VALUATION) FROM CIM_CYCLE_COLLATERAL WHERE ENV_ID = T.ENV_ID) AS ESTIMATE_VALUE\r\n"
+                + //
+                "FROM CIM_CYCLE_ENVELOPE T  \r\n" + //
+                "WHERE CYCLE_ID = ? AND BOX_ID = ? AND ENV_ID = ?";
 
-                                    Map<String, Object> map = new HashMap<>();
-         jdbcTemplate.query(sql, (rs, rowNum) -> {
+        Map<String, Object> map = new HashMap<>();
+        jdbcTemplate.query(sql, (rs, rowNum) -> {
+
             map.put("cycleId", rs.getString("CYCLE_ID"));
             map.put("boxId", rs.getString("BOX_ID"));
             map.put("envId", rs.getString("ENV_ID"));
             map.put("envNo", rs.getString("ENV_NO"));
-            map.put("customerCif", rs.getString("CUSTOMER_CIF"));           
+            map.put("customerCif", rs.getString("CUSTOMER_CIF"));
             map.put("customerName", rs.getString("CUSTOMER_NAME"));
             map.put("status", rs.getString("STATUS"));
             map.put("scanStatus", rs.getString("SCAN_STATUS"));
             map.put("estimateValue", rs.getBigDecimal("ESTIMATE_VALUE"));
+            map.put("comment", rs.getString("COMMENTED"));
+
             return null;
         }, cycleId, boxId, envId);
         return map;
+    }
+
+    public Map<String, Object> getEnvByCycleBoxEnvId(String cycleId, String boxId, String envId) {
+        String sql = "SELECT T.ID, T.ENV_NO \r\n" + //
+                "FROM CIM_CYCLE_ENVELOPE T\r\n" + //
+                "WHERE T.CYCLE_ID = ? AND T.BOX_ID = ? AND T.ENV_ID = ? \r\n" + //
+                "FETCH FIRST 1 ROW ONLY";
+
+        Map<String, Object> map = new HashMap<>();
+        jdbcTemplate.query(sql, (rs, rowNum) -> {
+
+            map.put("id", rs.getString("ID"));
+            map.put("envNo", rs.getString("ENV_NO"));
+
+            return null;
+        }, cycleId, boxId, envId);
+        return map;
+    }
+
+    public String getEnvelopeQR(String cycleId, String boxId, String envId) {
+        String sql = "SELECT QR_CODE  \r\n" + //
+                "FROM CIM_CYCLE_ENVELOPE \r\n" + //
+                "WHERE CYCLE_ID = ? AND BOX_ID = ? AND ENV_ID = ? \r\n" + //
+                "FETCH FIRST 1 ROW ONLY";
+
+        String qrContent = "";
+        qrContent = jdbcTemplate.queryForObject(sql, String.class, cycleId, boxId, envId);
+        return qrContent;
     }
 }

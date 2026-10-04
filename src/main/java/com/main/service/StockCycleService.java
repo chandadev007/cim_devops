@@ -80,6 +80,41 @@ public class StockCycleService {
         }
     }
 
+    public String cycleItemValidate(String boxId) {
+        logger.info("Initiating cycle item validate for box id: {}", boxId);
+        try {
+            String result = stockCycleRepository.cycleItemValidate(boxId);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error validating cycle item for box id {}: {}", boxId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String cycleBoxValidate(String boxId) {
+        logger.info("Initiating cycle box validate for box id: {}", boxId);
+        try {
+            String result = stockCycleRepository.cycleBoxValidate(boxId);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error validating cycle box for box id {}: {}", boxId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String cycleEnvEditValidate(String cycleId, String boxId, String status) {
+        logger.info("Initiating cycle env edit validate for cycle id: {}, box id: {}, status: {}", cycleId, boxId,
+                status);
+        try {
+            String result = stockCycleRepository.cycleEnvEditValidate(cycleId, boxId, status);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error validating cycle env edit for cycle id {}, box id {}, status {}: {}", cycleId, boxId,
+                    status, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
     public String cycleApprove(String cycleId) {
         logger.info("Initiating cycle approve for cycle id: {}", cycleId);
         try {
@@ -113,15 +148,27 @@ public class StockCycleService {
         }
     }
 
-    public String cycleEnvStatus(String cycleId, String envId, String boxId, String status, String comment) {
-        logger.info("Initiating cycle env status for cycle id: {}, env id: {}, status: {}, comment: {}", cycleId,
-                envId, status, comment);
+    public String cycleEnvStatus(String cycleId, String boxId, String envId, String status, String comment) {
+        logger.info("Initiating cycle env status for cycle id: {}, box id: {}, env id: {}, status: {}, comment: {}",
+                cycleId, boxId, envId, status, comment);
         try {
             String result = stockCycleRepository.cycleEnvStatus(cycleId, boxId, envId, status, comment);
             return result;
         } catch (Exception e) {
-            logger.error("Error updating cycle env status for cycle id {}, env id {}: {}", cycleId, envId,
-                    e.getMessage());
+            logger.error("Error updating cycle env status for cycle id {}, box id {}, env id {}: {}", cycleId, boxId,
+                    envId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String cycleEnvUndo(String cycleId, String boxId, String envId) {
+        logger.info("Initiating cycle env undo for cycle id: {}, box id: {}, env id: {}", cycleId, boxId, envId);
+        try {
+            String result = stockCycleRepository.cycleEnvUndo(cycleId, boxId, envId);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error updating cycle env undo for cycle id {}, box id {}, env id {}: {}", cycleId, boxId,
+                    envId, e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
@@ -136,6 +183,20 @@ public class StockCycleService {
             return result;
         } catch (Exception e) {
             logger.error("Error creating cycle user log for cycle id {}: {}", cycleId, e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String cycleEnvUserLog(String id, String userId, String userName, String actionType, String comment,
+            String description, String branchId, String unitCode) {
+        logger.info("Initiating cycle env user log for id: {}, user id: {}, branchId: {}, unitCode: {}", id,
+                userId, branchId, unitCode);
+        try {
+            String result = stockCycleRepository.cycleEnvUserLog(id, userId, userName, actionType, comment,
+                    description, branchId, unitCode);
+            return result;
+        } catch (Exception e) {
+            logger.error("Error creating cycle env user log for id {}: {}", id, e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
@@ -240,29 +301,31 @@ public class StockCycleService {
     }
 
     public List<Map<String, Object>> getCycleForMBPage(int page, int size, String search, String fromDate,
-            String toDate) {
-        logger.info("Initiating get cycle page for mb for page: {}, size: {}, search: {}, fromDate: {}, toDate: {}",
-                page, size, search, fromDate, toDate);
+            String toDate, String roleName, String userId) {
+        logger.info(
+                "Initiating get cycle page for mb for page: {}, size: {}, search: {}, fromDate: {}, toDate: {}, roleName: {}, userId: {}",
+                page, size, search, fromDate, toDate, roleName, userId);
         try {
-            return stockCycleRepository.getCycleForMBPage(page, size, search, fromDate, toDate);
+            return stockCycleRepository.getCycleForMBPage(page, size, search, fromDate, toDate, roleName, userId);
         } catch (Exception e) {
             logger.error("Error getting cycle page for mb: {}", e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
 
-    public int countCycleForMBPage(String search, String fromDate, String toDate) {
+    public int countCycleForMBPage(String search, String fromDate, String toDate, String roleName, String userId) {
         try {
-            return stockCycleRepository.countCycleForMBPage(search, fromDate, toDate);
+            return stockCycleRepository.countCycleForMBPage(search, fromDate, toDate, roleName, userId);
         } catch (Exception e) {
             logger.error("Error counting cycle page for mb: {}", e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
 
-    public Map<String, Object> getMBDashboard(String search, String fromDate, String toDate) {
+    public Map<String, Object> getMBDashboard(String search, String fromDate, String toDate, String roleName,
+            String userId) {
         try {
-            return stockCycleRepository.getMBDashboard(search, fromDate, toDate);
+            return stockCycleRepository.getMBDashboard(search, fromDate, toDate, roleName, userId);
         } catch (Exception e) {
             logger.error("Error getting mb dashboard: {}", e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
@@ -323,6 +386,24 @@ public class StockCycleService {
             return stockCycleRepository.getEnvelopeDetail(cycleId, boxId, envId);
         } catch (Exception e) {
             logger.error("Error get Envelope detail by cycle {}: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public Map<String, Object> getEnvByCycleBoxEnvId(String cycleId, String boxId, String envId) {
+        try {
+            return stockCycleRepository.getEnvByCycleBoxEnvId(cycleId, boxId, envId);
+        } catch (Exception e) {
+            logger.error("Error get env by cycle, box and envId {}: {}", e.getMessage());
+            throw new RuntimeException("Database error: " + e.getMessage());
+        }
+    }
+
+    public String getEnvelopeQR(String cycleId, String boxId, String envId) {
+        try {
+            return stockCycleRepository.getEnvelopeQR(cycleId, boxId, envId);
+        } catch (Exception e) {
+            logger.error("Error get env by cycle, box and envId {}: {}", e.getMessage());
             throw new RuntimeException("Database error: " + e.getMessage());
         }
     }
