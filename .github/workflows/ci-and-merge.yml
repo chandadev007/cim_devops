@@ -58,11 +58,13 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
         run: |
+          # keep only scheme://host[:port] (removes trailing "/" or any extra path)
+          BASE=$(echo "$SONAR_HOST_URL" | sed -E 's#^(https?://[^/]+).*#\1#')
           STATUS=""
           for i in 1 2 3 4 5; do
             RESP=$(curl -s -m 30 -u "$SONAR_TOKEN:" \
               -H "ngrok-skip-browser-warning: true" \
-              "$SONAR_HOST_URL/api/qualitygates/project_status?projectKey=cim" || true)
+              "$BASE/api/qualitygates/project_status?projectKey=cim" || true)
             STATUS=$(echo "$RESP" | jq -r '.projectStatus.status' 2>/dev/null || true)
             if [ -n "$STATUS" ] && [ "$STATUS" != "null" ]; then
               break
