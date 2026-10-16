@@ -113,11 +113,12 @@ jobs:
           ref: main
 
       - name: Build and start containers
-        shell: pwsh
+        shell: powershell
         run: |
           docker compose up -d --build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           docker image prune -f
 
       - name: Show running containers
-        shell: pwsh
+        shell: powershell
         run: docker compose ps
