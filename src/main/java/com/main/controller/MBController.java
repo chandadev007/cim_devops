@@ -142,27 +142,8 @@ public class MBController {
                 return utilities.failure("Invalid QR code");
             }
 
-            // process update status in DB
-            String procedureResult = stockCycleService.cycleEnvStatus(cycleId, boxId, envId, "1", comment);
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("p_result").asString();
-            if (!utilities.isSuccess(pResult)) {
-                return utilities.failure("The process failed to execute: " + pResult);
-            }
-            // user log
-            stockCycleService.cycleUserLog(cycleId, userId, userName, "SCAN", comment,
-                    "Stock Cycle Envelop " + envNo + " has found",
-                    branchId, unitCode);
-            // envelope user log
-            Map<String, Object> map = stockCycleService.getEnvByCycleBoxEnvId(cycleId, boxId, envId);
-            if (map != null && map.get("id") != null) {
-                String envelopeId = map.get("id").toString();
-                stockCycleService.cycleEnvUserLog(envelopeId, userId, userName, "SCAN", comment,
-                        "Stock Cycle Envelope " + envNo + " has found",
-                        branchId, unitCode);
-            }
-
-            return utilities.success();
+            return processCycleEnvStatus(data, "1", "Stock Cycle Envelop " + data.path("envNo").asString() + " has found",
+                    branchId, unitCode, userId, userName);
         } catch (Exception e) {
             logger.error("Error processing cimb_004 (envelop found)", e);
             return utilities.internalError();
@@ -172,43 +153,8 @@ public class MBController {
     // cimb_005: envelop not found
     public ResponseEntity<?> cimb_005(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
-            String cycleId = data.path("cycleId").asString();
-            String boxId = data.path("boxId").asString();
-            String envId = data.path("envId").asString();
-            String envNo = data.path("envNo").asString();
-            String comment = data.path("comment").asString();
-
-            if (utilities.isBlank(cycleId)) {
-                return utilities.failure("Cycle id is required");
-            }
-            if (utilities.isBlank(boxId)) {
-                return utilities.failure("Box id is required");
-            }
-            if (utilities.isBlank(envId)) {
-                return utilities.failure("Envelop id is required");
-            }
-
-            String procedureResult = stockCycleService.cycleEnvStatus(cycleId, boxId, envId, "2", comment);
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("p_result").asString();
-            if (!utilities.isSuccess(pResult)) {
-                return utilities.failure("The process failed to execute: " + pResult);
-            }
-
-            // user log
-            stockCycleService.cycleUserLog(cycleId, userId, userName, "SCAN", comment,
-                    "Stock Cycle Envelop " + envNo + " has not found",
-                    branchId, unitCode);
-            // envelope user log
-            Map<String, Object> map = stockCycleService.getEnvByCycleBoxEnvId(cycleId, boxId, envId);
-            if (map != null) {
-                String envelopeId = map.get("id").toString();
-                stockCycleService.cycleEnvUserLog(envelopeId, userId, userName, "SCAN", comment,
-                        "Stock Cycle Envelope " + envNo + " has not found",
-                        branchId, unitCode);
-            }
-
-            return utilities.success();
+            return processCycleEnvStatus(data, "2", "Stock Cycle Envelop " + data.path("envNo").asString() + " has not found",
+                    branchId, unitCode, userId, userName);
         } catch (Exception e) {
             logger.error("Error processing cimb_005 (envelop not found)", e);
             return utilities.internalError();
@@ -218,43 +164,8 @@ public class MBController {
     // cimb_006: envelop missing
     public ResponseEntity<?> cimb_006(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
-            String cycleId = data.path("cycleId").asString();
-            String boxId = data.path("boxId").asString();
-            String envId = data.path("envId").asString();
-            String envNo = data.path("envNo").asString();
-            String comment = data.path("comment").asString();
-
-            if (utilities.isBlank(cycleId)) {
-                return utilities.failure("Cycle id is required");
-            }
-            if (utilities.isBlank(boxId)) {
-                return utilities.failure("Box id is required");
-            }
-            if (utilities.isBlank(envId)) {
-                return utilities.failure("Envelop id is required");
-            }
-
-            String procedureResult = stockCycleService.cycleEnvStatus(cycleId, boxId, envId, "3", comment);
-            JsonNode procedureNode = objectMapper.readTree(procedureResult);
-            String pResult = procedureNode.path("p_result").asString();
-            if (!utilities.isSuccess(pResult)) {
-                return utilities.failure("The process failed to execute: " + pResult);
-            }
-
-            // user log
-            stockCycleService.cycleUserLog(cycleId, userId, userName, "SCAN", comment,
-                    "Stock Cycle Envelop " + envNo + " is missing",
-                    branchId, unitCode);
-            // envelope user log
-            Map<String, Object> map = stockCycleService.getEnvByCycleBoxEnvId(cycleId, boxId, envId);
-            if (map != null) {
-                String envelopeId = map.get("id").toString();
-                stockCycleService.cycleEnvUserLog(envelopeId, userId, userName, "SCAN", comment,
-                        "Stock Cycle Envelope " + envNo + " is missing",
-                        branchId, unitCode);
-            }
-
-            return utilities.success();
+            return processCycleEnvStatus(data, "3", "Stock Cycle Envelop " + data.path("envNo").asString() + " is missing",
+                    branchId, unitCode, userId, userName);
         } catch (Exception e) {
             logger.error("Error processing cimb_006 (envelop not reconcile)", e);
             return utilities.internalError();
@@ -349,23 +260,52 @@ public class MBController {
             if (!utilities.isSuccess(pResult)) {
                 return utilities.failure("The process failed to execute: " + pResult);
             }
-            // user log
-            stockCycleService.cycleUserLog(cycleId, userId, userName, "UNDO_SCAN", comment,
-                    "Stock Cycle Envelope " + envNo + " undo scan",
-                    branchId, unitCode);
-            // envelope user log
-            Map<String, Object> map = stockCycleService.getEnvByCycleBoxEnvId(cycleId, boxId, envId);
-            if (map != null && map.get("id") != null) {
-                String envelopeId = map.get("id").toString();
-                stockCycleService.cycleEnvUserLog(envelopeId, userId, userName, "UNDO_SCAN", comment,
-                        "Stock Cycle Envelope " + envNo + " undo scan",
-                        branchId, unitCode);
-            }
+            logStockCycleAndEnv(cycleId, boxId, envId, "UNDO_SCAN", comment,
+                    "Stock Cycle Envelope " + envNo + " undo scan", branchId, unitCode, userId, userName);
 
             return utilities.success();
         } catch (Exception e) {
             logger.error("Error processing cimb_009 (undo envelope scaned)", e);
             return utilities.internalError();
+        }
+    }
+
+    private ResponseEntity<?> processCycleEnvStatus(JsonNode data, String status, String logMessage,
+            String branchId, String unitCode, String userId, String userName) throws Exception {
+        String cycleId = data.path("cycleId").asString();
+        String boxId = data.path("boxId").asString();
+        String envId = data.path("envId").asString();
+        String comment = data.path("comment").asString();
+
+        if (utilities.isBlank(cycleId)) {
+            return utilities.failure("Cycle id is required");
+        }
+        if (utilities.isBlank(boxId)) {
+            return utilities.failure("Box id is required");
+        }
+        if (utilities.isBlank(envId)) {
+            return utilities.failure("Envelop id is required");
+        }
+
+        String procedureResult = stockCycleService.cycleEnvStatus(cycleId, boxId, envId, status, comment);
+        JsonNode procedureNode = objectMapper.readTree(procedureResult);
+        String pResult = procedureNode.path("p_result").asString();
+        if (!utilities.isSuccess(pResult)) {
+            return utilities.failure("The process failed to execute: " + pResult);
+        }
+
+        logStockCycleAndEnv(cycleId, boxId, envId, "SCAN", comment, logMessage, branchId, unitCode, userId, userName);
+
+        return utilities.success();
+    }
+
+    private void logStockCycleAndEnv(String cycleId, String boxId, String envId, String action, String comment,
+            String logMessage, String branchId, String unitCode, String userId, String userName) {
+        stockCycleService.cycleUserLog(cycleId, userId, userName, action, comment, logMessage, branchId, unitCode);
+        Map<String, Object> map = stockCycleService.getEnvByCycleBoxEnvId(cycleId, boxId, envId);
+        if (map != null && map.get("id") != null) {
+            String envelopeId = map.get("id").toString();
+            stockCycleService.cycleEnvUserLog(envelopeId, userId, userName, action, comment, logMessage, branchId, unitCode);
         }
     }
 }

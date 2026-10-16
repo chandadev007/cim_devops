@@ -516,14 +516,7 @@ public class StockCycleRepository {
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
             log.error("Error executing cycleItemValidateCall: {}", e.getMessage(), e);
-            Map<String, Object> fallback = new HashMap<>();
-            fallback.put("p_result", "exception: " + (e.getMessage() != null ? e.getMessage() : "Database error"));
-            fallback.put("p_out_message", null);
-            try {
-                return objectMapper.writeValueAsString(fallback);
-            } catch (Exception ex) {
-                return "{\"p_result\":\"exception: Database error\",\"p_out_message\":null}";
-            }
+            return Utilities.formatProcedureExceptionWithKey(e, "p_out_message");
         }
     }
 

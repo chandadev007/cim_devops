@@ -8,6 +8,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.SqlOutParameter;
 import org.springframework.jdbc.core.SqlParameter;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -28,6 +29,38 @@ import tools.jackson.databind.ObjectMapper;
 public class BorrowRepository {
 
     private static final Logger log = LoggerFactory.getLogger(BorrowRepository.class);
+
+    private static final RowMapper<Map<String, Object>> COLLATERAL_DOC_MAPPER = (rs, rowNum) -> {
+        Map<String, Object> map = new HashMap<>();
+        map.put("borrowItemId", rs.getString("BORROW_ITEM_ID"));
+        map.put("collNo", rs.getString("COLLERTAL_NO"));
+        map.put("collType", rs.getString("COLLERTAL_TYPE"));
+        map.put("original", rs.getString("ORIGINAL"));
+        map.put("collateralQty", rs.getString("COLLATERAL_QTY"));
+        map.put("amountValuation", rs.getString("AMOUNT_VALUATION"));
+        map.put("amountValuationKhr", rs.getString("AMOUNT_VALUATION_KHR"));
+        map.put("issuedDate", rs.getString("ISSUED_DATE"));
+        map.put("t24CollateralId", rs.getString("T24_COLLATERAL_ID"));
+        map.put("collStatus", rs.getString("COLLATERAL_STATUS"));
+        map.put("qty", rs.getString("QTY"));
+        return map;
+    };
+
+    private static final RowMapper<Map<String, Object>> MORTGAGE_DOC_MAPPER = (rs, rowNum) -> {
+        Map<String, Object> map = new HashMap<>();
+        map.put("borrowItemId", rs.getString("BORROW_ITEM_ID"));
+        map.put("mortgageTypeId", rs.getString("MORTGAGE_TYPE_ID"));
+        map.put("mortgageTypeName", rs.getString("MORTGAGE_TYPE_NAME"));
+        map.put("mortgageQty", rs.getString("MORTGAGE_QTY"));
+        map.put("mortgageRef", rs.getString("MORTGAGE_REF"));
+        map.put("original", rs.getString("ORIGINAL"));
+        map.put("trueCopy", rs.getString("TRUE_COPY"));
+        map.put("copySign", rs.getString("COPY_SIGN"));
+        map.put("copy", rs.getString("COPY"));
+        map.put("mortStatus", rs.getString("MORTGAGE_STATUS"));
+        map.put("qty", rs.getString("QTY"));
+        return map;
+    };
 
     @Value("${spring.datasource.applicationdb.schema}")
     private String dbSchema;
@@ -424,6 +457,15 @@ public class BorrowRepository {
         }
     }
 
+    private List<Map<String, Object>> queryDocList(String sql, RowMapper<Map<String, Object>> mapper,
+            String borrowId, String envId) {
+        try {
+            return jdbcTemplate.query(sql, mapper, borrowId, envId);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public List<Map<String, Object>> getCollateralDocByBorrowId(String borrowId, String envId) {
         String sql = "SELECT A.BORROW_ITEM_ID, B.COLLERTAL_NO, B.COLLERTAL_TYPE, B.ORIGINAL, \r\n" + //
                 "       B.QTY AS COLLATERAL_QTY, B.AMOUNT_VALUATION, B.AMOUNT_VALUATION_KHR, \r\n" + //
@@ -435,28 +477,7 @@ public class BorrowRepository {
                 "      AND A.DOC_TYPE = 2 \r\n" + //
                 "      AND A.BORROW_ID = ? \r\n" + //
                 "      AND A.ENV_ID = ?";
-
-        try {
-            return jdbcTemplate.query(sql, (rs, rowNum) -> {
-                Map<String, Object> map = new HashMap<>();
-
-                map.put("borrowItemId", rs.getString("BORROW_ITEM_ID"));
-                map.put("collNo", rs.getString("COLLERTAL_NO"));
-                map.put("collType", rs.getString("COLLERTAL_TYPE"));
-                map.put("original", rs.getString("ORIGINAL"));
-                map.put("collateralQty", rs.getString("COLLATERAL_QTY"));
-                map.put("amountValuation", rs.getString("AMOUNT_VALUATION"));
-                map.put("amountValuationKhr", rs.getString("AMOUNT_VALUATION_KHR"));
-                map.put("issuedDate", rs.getString("ISSUED_DATE"));
-                map.put("t24CollateralId", rs.getString("T24_COLLATERAL_ID"));
-                map.put("collStatus", rs.getString("COLLATERAL_STATUS"));
-                map.put("qty", rs.getString("QTY"));
-
-                return map;
-            }, borrowId, envId);
-        } catch (Exception e) {
-            return null;
-        }
+        return queryDocList(sql, COLLATERAL_DOC_MAPPER, borrowId, envId);
     }
 
     public List<Map<String, Object>> getMortgageDocByBorrowId(String borrowId, String envId) {
@@ -471,28 +492,7 @@ public class BorrowRepository {
                 "      AND A.DOC_TYPE = 1 \r\n" + //
                 "      AND A.BORROW_ID = ? \r\n" + //
                 "      AND A.ENV_ID = ?";
-
-        try {
-            return jdbcTemplate.query(sql, (rs, rowNum) -> {
-                Map<String, Object> map = new HashMap<>();
-
-                map.put("borrowItemId", rs.getString("BORROW_ITEM_ID"));
-                map.put("mortgageTypeId", rs.getString("MORTGAGE_TYPE_ID"));
-                map.put("mortgageTypeName", rs.getString("MORTGAGE_TYPE_NAME"));
-                map.put("mortgageQty", rs.getString("MORTGAGE_QTY"));
-                map.put("mortgageRef", rs.getString("MORTGAGE_REF"));
-                map.put("original", rs.getString("ORIGINAL"));
-                map.put("trueCopy", rs.getString("TRUE_COPY"));
-                map.put("copySign", rs.getString("COPY_SIGN"));
-                map.put("copy", rs.getString("COPY"));
-                map.put("mortStatus", rs.getString("MORTGAGE_STATUS"));
-                map.put("qty", rs.getString("QTY"));
-
-                return map;
-            }, borrowId, envId);
-        } catch (Exception e) {
-            return null;
-        }
+        return queryDocList(sql, MORTGAGE_DOC_MAPPER, borrowId, envId);
     }
 
     public List<UserHistory> getUserHistoriesByBorrowId(String borrowId) {

@@ -48,28 +48,24 @@ public class Utilities {
         }
     }
 
-    public static String formatProcedureExceptionWithOutId(Exception e) {
+    public static String formatProcedureExceptionWithKey(Exception e, String key) {
         String msg = (e != null && e.getMessage() != null) ? e.getMessage() : "Database operation failed";
         try {
             Map<String, Object> map = new HashMap<>();
             map.put("p_result", "exception: " + msg);
-            map.put("out_id", null);
+            map.put(key, null);
             return new ObjectMapper().writeValueAsString(map);
         } catch (Exception ex) {
-            return "{\"p_result\":\"exception: Database error\",\"out_id\":null}";
+            return "{\"p_result\":\"exception: Database error\",\"" + key + "\":null}";
         }
     }
 
+    public static String formatProcedureExceptionWithOutId(Exception e) {
+        return formatProcedureExceptionWithKey(e, "out_id");
+    }
+
     public static String formatProcedureExceptionWithEnvId(Exception e) {
-        String msg = (e != null && e.getMessage() != null) ? e.getMessage() : "Database operation failed";
-        try {
-            Map<String, Object> map = new HashMap<>();
-            map.put("p_result", "exception: " + msg);
-            map.put("out_env_id", null);
-            return new ObjectMapper().writeValueAsString(map);
-        } catch (Exception ex) {
-            return "{\"p_result\":\"exception: Database error\",\"out_env_id\":null}";
-        }
+        return formatProcedureExceptionWithKey(e, "out_env_id");
     }
 
     public String tokenSpliting(String authorizationHeader) {
@@ -189,6 +185,21 @@ public class Utilities {
         return ResponseEntity.status(HttpStatus.OK)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(buildErrorJson(message));
+    }
+
+    public static void populateEnvelopeDetails(Map<String, Object> envelope, com.main.model.Envelope envelopeDetail) {
+        if (envelope == null || envelopeDetail == null) {
+            return;
+        }
+        envelope.put("customerCif", envelopeDetail.getCustomerCif());
+        envelope.put("customerName", envelopeDetail.getCustomerName());
+        envelope.put("receiveDate", envelopeDetail.getReceiveDate());
+        envelope.put("registerDate", envelopeDetail.getRegisterDate());
+        envelope.put("boxId", envelopeDetail.getBoxId());
+        envelope.put("boxNo", envelopeDetail.getBoxNo());
+        envelope.put("status", envelopeDetail.getStatus());
+        envelope.put("receiptSheet", envelopeDetail.getReceiptSheet());
+        envelope.put("address", envelopeDetail.getAddress());
     }
 
 }
