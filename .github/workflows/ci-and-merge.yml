@@ -1,0 +1,76 @@
+name: CI & Auto-Merge to Main
+
+# Runs after the "SonarQube Analysis" workflow finishes on dev.
+on:
+  workflow_run:
+    workflows: ["SonarQube Analysis"]
+    types: [completed]
+    branches: [dev]
+
+permissions:
+  contents: write
+
+jobs:
+  # -----------------------------------------------------------
+  # Job 1: Merge dev into main only if SonarQube passed
+  # -----------------------------------------------------------
+  auto-merge:
+    name: Merge dev into main
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configure Git Bot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Fetch dev and merge the analyzed commit
+        run: |
+          git fetch origin dev
+          git merge ${{ github.event.workflow_run.head_sha }} --no-ff -m "chore: auto-merge dev to main after SonarQube passed [skip ci]"
+
+      - name: Push to main
+        run: git push origin main
+
+  # -----------------------------------------------------------
+  # Job 2: Email the result (runs on success AND failure)
+  # -----------------------------------------------------------
+  notify:
+    name: Send email result
+    needs: auto-merge
+    if: always() && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send email
+        uses: dawidd6/action-send-mail@v6
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          to: chanda.moung.cm@gmail.com
+          from: GitHub Actions <${{ secrets.MAIL_USERNAME }}>
+          subject: "${{ needs.auto-merge.result == 'success' && 'PASSED - dev merged to main' || 'FAILED - not merged to main' }} | ${{ github.repository }}"
+          body: |
+            Result: ${{ needs.auto-merge.result == 'success' && 'SonarQube PASSED, dev was merged into main.' || 'SonarQube or merge FAILED, dev was NOT merged into main.' }}
+
+            Repository:        ${{ github.repository }}
+            Branch:            ${{ github.event.workflow_run.head_branch }}
+            Commit:            ${{ github.event.workflow_run.head_sha }}
+            Commit message:    ${{ github.event.workflow_run.head_commit.message }}
+            Pushed by:         ${{ github.event.workflow_run.actor.login }}
+
+            SonarQube result:  ${{ github.event.workflow_run.conclusion }}
+            Auto-merge result: ${{ needs.auto-merge.result }}
+
+            SonarQube run:     ${{ github.event.workflow_run.html_url }}
+            This run:          ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
