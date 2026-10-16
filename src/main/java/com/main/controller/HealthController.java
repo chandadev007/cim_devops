@@ -77,7 +77,7 @@ public class HealthController {
         response.put("service", applicationName);
         response.put("timestamp", Instant.now().toString());
         response.put("components", components);
-        response.put("Message", "CIM health check up");
+        response.put("Message", "CIM health check up (check auto CD) - main branch ");
 
         HttpStatus httpStatus = overallHealthy ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE;
         return ResponseEntity.status(httpStatus).body(response);
