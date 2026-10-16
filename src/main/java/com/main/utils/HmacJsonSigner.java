@@ -27,7 +27,6 @@ public class HmacJsonSigner {
 
         // Crucial: MessageDigest.isEqual executes in constant time to prevent timing
         // attacks
-        System.out.println(jsonPayload);
         return MessageDigest.isEqual(
                 expectedSignatureBase64.getBytes(StandardCharsets.UTF_8),
                 receivedSignatureBase64.getBytes(StandardCharsets.UTF_8));

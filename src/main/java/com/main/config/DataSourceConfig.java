@@ -43,6 +43,13 @@ public class DataSourceConfig {
         return new NamedParameterJdbcTemplate(dataSource);
     }
 
+    @Primary
+    @Bean(name = "transactionManager")
+    public org.springframework.transaction.PlatformTransactionManager transactionManager(
+            @Qualifier("applicationDataSource") DataSource dataSource) {
+        return new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource);
+    }
+
     @Bean(name = "collateralDataSourceProperties")
     @ConfigurationProperties(prefix = "spring.datasource.collateraldb")
     public DataSourceProperties collateralDataSourceProperties() {

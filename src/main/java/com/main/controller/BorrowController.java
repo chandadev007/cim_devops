@@ -93,7 +93,7 @@ public class BorrowController {
                                 JsonNode mortgageValidateNode = objectMapper.readTree(mortgageValidate);
                                 String mortgageValidateResult = mortgageValidateNode.path("p_result").asString();
                                 if (!utilities.isSuccess(mortgageValidateResult)) {
-                                    if (subMessage == null || subMessage.isEmpty()) {
+                                    if (utilities.isBlank(subMessage)) {
                                         subMessage = mortgageValidateResult;
                                     } else {
                                         subMessage += ", " + mortgageValidateResult;
@@ -108,7 +108,7 @@ public class BorrowController {
                                 JsonNode collateralValidateNode = objectMapper.readTree(collateralValidate);
                                 String collateralValidateResult = collateralValidateNode.path("p_result").asString();
                                 if (!utilities.isSuccess(collateralValidateResult)) {
-                                    if (subMessage == null || subMessage.isEmpty()) {
+                                    if (utilities.isBlank(subMessage)) {
                                         subMessage = collateralValidateResult;
                                     } else {
                                         subMessage += ", " + collateralValidateResult;
@@ -119,8 +119,8 @@ public class BorrowController {
                             return utilities.failure("Collateral item not allow null or empty");
                         }
 
-                        if (subMessage == null || subMessage.isEmpty()) {
-                            if (envItemValidate == null || envItemValidate.isEmpty()) {
+                        if (!utilities.isBlank(subMessage)) {
+                            if (utilities.isBlank(envItemValidate)) {
                                 envItemValidate = subMessage;
                             } else {
                                 envItemValidate += "; " + subMessage;
@@ -523,7 +523,7 @@ public class BorrowController {
                                 JsonNode mortgageValidateNode = objectMapper.readTree(mortgageValidate);
                                 String mortgageValidateResult = mortgageValidateNode.path("p_result").asString();
                                 if (!utilities.isSuccess(mortgageValidateResult)) {
-                                    if (subMessage == null || subMessage.isEmpty()) {
+                                    if (utilities.isBlank(subMessage)) {
                                         subMessage = mortgageValidateResult;
                                     } else {
                                         subMessage += ", " + mortgageValidateResult;
@@ -538,7 +538,7 @@ public class BorrowController {
                                 JsonNode collateralValidateNode = objectMapper.readTree(collateralValidate);
                                 String collateralValidateResult = collateralValidateNode.path("p_result").asString();
                                 if (!utilities.isSuccess(collateralValidateResult)) {
-                                    if (subMessage == null || subMessage.isEmpty()) {
+                                    if (utilities.isBlank(subMessage)) {
                                         subMessage = collateralValidateResult;
                                     } else {
                                         subMessage += ", " + collateralValidateResult;
@@ -549,8 +549,8 @@ public class BorrowController {
                             return utilities.failure("Collateral item not allow null or empty");
                         }
 
-                        if (subMessage == null || subMessage.isEmpty()) {
-                            if (envItemValidate == null || envItemValidate.isEmpty()) {
+                        if (!utilities.isBlank(subMessage)) {
+                            if (utilities.isBlank(envItemValidate)) {
                                 envItemValidate = subMessage;
                             } else {
                                 envItemValidate += "; " + subMessage;

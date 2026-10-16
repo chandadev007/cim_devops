@@ -7,12 +7,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
 import com.main.service.ReconciliationService;
 import com.main.service.T24Service;
 
@@ -28,7 +26,7 @@ public class DailyTaskScheduler {
         this.t24Service = t24Service;
     }
 
-    @Scheduled(cron = "${cim.scheduler.daily-task.cron}", zone = "${cim.scheduler.daily-task.zone}")
+    @Scheduled(cron = "${cim.scheduler.daily-task.cron:0 0 8 * * ?}", zone = "${cim.scheduler.daily-task.zone:Asia/Phnom_Penh}")
     public void runDaily() {
         logger.info("Daily scheduled task started");
         try {
@@ -80,17 +78,17 @@ public class DailyTaskScheduler {
                         String envId = cimList.stream()
                                 .filter(m -> collateralId.equals(m.get("collateralId")))
                                 .findFirst()
-                                .map(m -> (String) m.get("envId"))
+                                .map(m -> safeString(m, "envId"))
                                 .orElse(null);
                         String cimCustomerName = cimList.stream()
                                 .filter(m -> collateralId.equals(m.get("collateralId")))
                                 .findFirst()
-                                .map(m -> (String) m.get("customerName"))
+                                .map(m -> safeString(m, "customerName"))
                                 .orElse(null);
                         String t24CustomerName = t24List.stream()
                                 .filter(m -> collateralId.equals(m.get("collateralId")))
                                 .findFirst()
-                                .map(m -> (String) m.get("customerName"))
+                                .map(m -> safeString(m, "customerName"))
                                 .orElse(null);
 
                         resultMatch.put("envId", envId);
@@ -117,17 +115,17 @@ public class DailyTaskScheduler {
                         String envId = cimList.stream()
                                 .filter(m -> collateralId.equals(m.get("collateralId")))
                                 .findFirst()
-                                .map(m -> (String) m.get("envId"))
+                                .map(m -> safeString(m, "envId"))
                                 .orElse(null);
                         String cimCustomerName = cimList.stream()
                                 .filter(m -> collateralId.equals(m.get("collateralId")))
                                 .findFirst()
-                                .map(m -> (String) m.get("customerName"))
+                                .map(m -> safeString(m, "customerName"))
                                 .orElse(null);
                         String t24CustomerName = t24List.stream()
                                 .filter(m -> collateralId.equals(m.get("collateralId")))
                                 .findFirst()
-                                .map(m -> (String) m.get("customerName"))
+                                .map(m -> safeString(m, "customerName"))
                                 .orElse(null);
 
                         result.put("envId", envId);
@@ -155,7 +153,7 @@ public class DailyTaskScheduler {
                     String t24CustomerName = t24List.stream()
                             .filter(m -> collateralId.equals(m.get("collateralId")))
                             .findFirst()
-                            .map(m -> (String) m.get("customerName"))
+                            .map(m -> safeString(m, "customerName"))
                             .orElse(null);
 
                     result.put("envId", "");
@@ -188,13 +186,13 @@ public class DailyTaskScheduler {
                     String cimCustomerName = cimList.stream()
                             .filter(m -> collateralId.equals(m.get("collateralId")))
                             .findFirst()
-                            .map(m -> (String) m.get("customerName"))
+                            .map(m -> safeString(m, "customerName"))
                             .orElse(null);
 
                     String envId = cimList.stream()
                             .filter(m -> collateralId.equals(m.get("collateralId")))
                             .findFirst()
-                            .map(m -> (String) m.get("envId"))
+                            .map(m -> safeString(m, "envId"))
                             .orElse(null);
 
                     result.put("envId", envId);
@@ -229,10 +227,9 @@ public class DailyTaskScheduler {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private <T> void initToDB(T data) {
+    private void initToDB(List<Map<String, Object>> data) {
         if (data != null) {
-            for (Map<String, Object> item : (List<Map<String, Object>>) data) {
+            for (Map<String, Object> item : data) {
 
                 String envId = safeString(item, "envId");
                 String statusMatch = safeString(item, "statusMatch");

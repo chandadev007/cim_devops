@@ -65,7 +65,9 @@ public class UtilitiesController {
                         .map(node -> {
                             TemplateSelect select = new TemplateSelect();
                             select.setValue(node.path("employeeId").asString());
-                            select.setText(node.path("lastName").asString() + " " + node.path("firstName").asString());
+                            select.setText(
+                                    (node.path("lastName").asString("") + " " + node.path("firstName").asString(""))
+                                            .trim());
                             return select;
                         })
                         .collect(Collectors.toList());

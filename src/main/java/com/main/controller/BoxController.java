@@ -86,13 +86,16 @@ public class BoxController {
     public ResponseEntity<?> cim_203(JsonNode data) {
         try {
             String boxId = data.path("boxId").asString();
-            int page = data.path("pageIndex").asInt(0);
+            int page = data.path("pageIndex").asInt(1);
             int size = data.path("pageSize").asInt(10);
 
             if (utilities.isBlank(boxId)) {
                 return utilities.failure("Box ID is required");
             }
             Box box = boxService.getBoxById(boxId);
+            if (box == null) {
+                return utilities.failure("Box not found with id: " + boxId);
+            }
             box.setEnvelopes(envelopeService.getEnvelopeByBoxId(page, size, boxId));
             box.setUserHistories(boxService.getUserHistoriesByBoxId(boxId));
             int count = envelopeService.getEnvelopeByBoxIdCount(boxId);
@@ -109,7 +112,7 @@ public class BoxController {
     // cim_204: get list of box
     public ResponseEntity<?> cim_204(JsonNode data, String branchId, String roleName) {
         try {
-            int page = data.path("pageIndex").asInt(0);
+            int page = data.path("pageIndex").asInt(1);
             int size = data.path("pageSize").asInt(10);
             String search = data.path("search").asString();
             String status = data.path("status").asString();

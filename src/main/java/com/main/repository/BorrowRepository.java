@@ -17,11 +17,17 @@ import org.springframework.stereotype.Repository;
 
 import com.main.model.UserHistory;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.main.utils.Utilities;
+
 import jakarta.annotation.PostConstruct;
 import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class BorrowRepository {
+
+    private static final Logger log = LoggerFactory.getLogger(BorrowRepository.class);
 
     @Value("${spring.datasource.applicationdb.schema}")
     private String dbSchema;
@@ -209,9 +215,8 @@ public class BorrowRepository {
             responseMap.put("out_id", out.get("OUT_ID"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\", \"out_id\": null}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing borrowCreateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureExceptionWithOutId(e);
         }
     }
 
@@ -229,9 +234,8 @@ public class BorrowRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing borrowItemCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -253,9 +257,8 @@ public class BorrowRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing borrowUserLogCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -270,9 +273,8 @@ public class BorrowRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing borrowApproveCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -287,9 +289,8 @@ public class BorrowRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing borrowRejectCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -312,9 +313,8 @@ public class BorrowRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing borrowEditCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -335,9 +335,8 @@ public class BorrowRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing borrowItemEditCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -351,9 +350,8 @@ public class BorrowRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing borrowReturnCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -368,9 +366,8 @@ public class BorrowRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing borrowEnvValidateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -406,7 +403,6 @@ public class BorrowRepository {
             }, borrowId);
             return map;
         } catch (Exception e) {
-            e.printStackTrace();
             return null;
         }
     }
@@ -424,7 +420,6 @@ public class BorrowRepository {
                 return map;
             }, borrowId);
         } catch (Exception e) {
-            e.printStackTrace();
             return null;
         }
     }
@@ -460,7 +455,6 @@ public class BorrowRepository {
                 return map;
             }, borrowId, envId);
         } catch (Exception e) {
-            e.printStackTrace();
             return null;
         }
     }
@@ -497,7 +491,6 @@ public class BorrowRepository {
                 return map;
             }, borrowId, envId);
         } catch (Exception e) {
-            e.printStackTrace();
             return null;
         }
     }
