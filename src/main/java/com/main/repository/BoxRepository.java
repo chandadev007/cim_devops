@@ -18,11 +18,17 @@ import org.springframework.stereotype.Repository;
 import com.main.model.Box;
 import com.main.model.UserHistory;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.main.utils.Utilities;
+
 import jakarta.annotation.PostConstruct;
 import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class BoxRepository {
+
+    private static final Logger log = LoggerFactory.getLogger(BoxRepository.class);
 
     @Value("${spring.datasource.applicationdb.schema}")
     private String dbSchema;
@@ -113,9 +119,8 @@ public class BoxRepository {
             responseMap.put("out_id", out.get("OUT_ID"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\", \"out_id\": null}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing boxCreateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureExceptionWithOutId(e);
         }
     }
 
@@ -137,9 +142,8 @@ public class BoxRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing boxUserLogCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -161,9 +165,8 @@ public class BoxRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing boxUpdateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 

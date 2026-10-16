@@ -1,0 +1,21 @@
+services:
+  cim-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cim-backend:latest
+    container_name: cim-backend
+    restart: unless-stopped
+    ports:
+      # Map host port 8091 to container Tomcat port 8091
+      - "8091:8091"
+    environment:
+      - TZ=Asia/Phnom_Penh
+      # Optional Spring Boot environment overrides:
+      # - SPRING_DATASOURCE_APPLICATIONDB_URL=jdbc:oracle:thin:@//10.195.55.48:1521/TESTAPPDB
+      # - SPRING_DATASOURCE_APPLICATIONDB_USERNAME=internaldb
+      # - SPRING_DATASOURCE_APPLICATIONDB_PASSWORD=internaldb
+      # - SPRING_DATASOURCE_COLLATERALDB_URL=jdbc:oracle:thin:@//10.195.6.80:1521/orcl
+      # - SPRING_DATASOURCE_COLLATERALDB_USERNAME=bidcsmartpos
+      # - SPRING_DATASOURCE_COLLATERALDB_PASSWORD=bidcsmartpos
+      # docker compose up -d --build

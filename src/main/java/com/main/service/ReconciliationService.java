@@ -50,10 +50,10 @@ public class ReconciliationService {
         }
     }
 
-    public List<Map<String, Object>> listPageReconciliation(int pgae, int size, String search, String status,
+    public List<Map<String, Object>> listPageReconciliation(int page, int size, String search, String status,
             String reconcileDate) {
         try {
-            List<Map<String, Object>> result = reconciliationRepository.listPageReconciliation(pgae, size, search,
+            List<Map<String, Object>> result = reconciliationRepository.listPageReconciliation(page, size, search,
                     status, reconcileDate);
             return result;
         } catch (Exception e) {

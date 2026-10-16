@@ -111,8 +111,6 @@ public class MBController {
     // cimb_004: envelop found
     public ResponseEntity<?> cimb_004(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
-            System.out.println(data);
-
             String cycleId = data.path("cycleId").asString();
             String boxId = data.path("boxId").asString();
             String envId = data.path("envId").asString();
@@ -157,7 +155,7 @@ public class MBController {
                     branchId, unitCode);
             // envelope user log
             Map<String, Object> map = stockCycleService.getEnvByCycleBoxEnvId(cycleId, boxId, envId);
-            if (map != null) {
+            if (map != null && map.get("id") != null) {
                 String envelopeId = map.get("id").toString();
                 stockCycleService.cycleEnvUserLog(envelopeId, userId, userName, "SCAN", comment,
                         "Stock Cycle Envelope " + envNo + " has found",
@@ -194,7 +192,6 @@ public class MBController {
             JsonNode procedureNode = objectMapper.readTree(procedureResult);
             String pResult = procedureNode.path("p_result").asString();
             if (!utilities.isSuccess(pResult)) {
-                System.out.println(pResult);
                 return utilities.failure("The process failed to execute: " + pResult);
             }
 
@@ -282,6 +279,9 @@ public class MBController {
             }
 
             Map<String, Object> map = stockCycleService.getBoxByCycle(cycleId, boxId);
+            if (map == null) {
+                return utilities.failure("Box or cycle not found");
+            }
             map.put("envelopes", stockCycleService.getListEnevelopeByBoxId(page, size, cycleId, boxId, search));
             int count = stockCycleService.countListEnevelopeByBoxId(cycleId, boxId, search);
 
@@ -355,7 +355,7 @@ public class MBController {
                     branchId, unitCode);
             // envelope user log
             Map<String, Object> map = stockCycleService.getEnvByCycleBoxEnvId(cycleId, boxId, envId);
-            if (map != null) {
+            if (map != null && map.get("id") != null) {
                 String envelopeId = map.get("id").toString();
                 stockCycleService.cycleEnvUserLog(envelopeId, userId, userName, "UNDO_SCAN", comment,
                         "Stock Cycle Envelope " + envNo + " undo scan",

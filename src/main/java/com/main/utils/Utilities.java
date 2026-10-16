@@ -29,10 +29,46 @@ public class Utilities {
         try {
             Map<String, String> error = new HashMap<>();
             error.put("error", "1");
-            error.put("errorDetail", detail);
+            error.put("errorDetail", detail != null ? detail : "Unknown error occurred");
             return mapper.writeValueAsString(error);
         } catch (Exception e) {
-            return "{\"error\":\"1\", \"errorDetail\":\"" + detail + "\"}";
+            String safeDetail = detail != null ? detail.replace("\"", "\\\"") : "Unknown error occurred";
+            return "{\"error\":\"1\", \"errorDetail\":\"" + safeDetail + "\"}";
+        }
+    }
+
+    public static String formatProcedureException(Exception e) {
+        String msg = (e != null && e.getMessage() != null) ? e.getMessage() : "Database operation failed";
+        try {
+            Map<String, Object> map = new HashMap<>();
+            map.put("p_result", "exception: " + msg);
+            return new ObjectMapper().writeValueAsString(map);
+        } catch (Exception ex) {
+            return "{\"p_result\":\"exception: Database error\"}";
+        }
+    }
+
+    public static String formatProcedureExceptionWithOutId(Exception e) {
+        String msg = (e != null && e.getMessage() != null) ? e.getMessage() : "Database operation failed";
+        try {
+            Map<String, Object> map = new HashMap<>();
+            map.put("p_result", "exception: " + msg);
+            map.put("out_id", null);
+            return new ObjectMapper().writeValueAsString(map);
+        } catch (Exception ex) {
+            return "{\"p_result\":\"exception: Database error\",\"out_id\":null}";
+        }
+    }
+
+    public static String formatProcedureExceptionWithEnvId(Exception e) {
+        String msg = (e != null && e.getMessage() != null) ? e.getMessage() : "Database operation failed";
+        try {
+            Map<String, Object> map = new HashMap<>();
+            map.put("p_result", "exception: " + msg);
+            map.put("out_env_id", null);
+            return new ObjectMapper().writeValueAsString(map);
+        } catch (Exception ex) {
+            return "{\"p_result\":\"exception: Database error\",\"out_env_id\":null}";
         }
     }
 

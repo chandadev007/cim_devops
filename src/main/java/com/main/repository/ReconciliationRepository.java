@@ -15,11 +15,17 @@ import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Repository;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.main.utils.Utilities;
+
 import jakarta.annotation.PostConstruct;
 import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class ReconciliationRepository {
+
+    private static final Logger log = LoggerFactory.getLogger(ReconciliationRepository.class);
 
     @Value("${spring.datasource.applicationdb.schema}")
     private String dbSchema;
@@ -99,8 +105,8 @@ public class ReconciliationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}", e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing reconcileImportCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -127,11 +133,16 @@ public class ReconciliationRepository {
         });
     }
 
-    public List<Map<String, Object>> listPageReconciliation(int pgae, int size, String search, String status,
+    public List<Map<String, Object>> listPageReconciliation(int page, int size, String search, String status,
             String reconcileDate) {
 
-        int offset = (pgae - 1) * size;
-        String tst = status.isBlank() ? "''" : status;
+        int safePage = Math.max(1, page);
+        int safeSize = size <= 0 ? 10 : size;
+        int offset = (safePage - 1) * safeSize;
+        String safeStatus = (status == null || status.isBlank()) ? "''" : status.replaceAll("[^0-9,]", "");
+        if (safeStatus.isBlank()) {
+            safeStatus = "''";
+        }
         String sql = "WITH\r\n" + //
                 "  MATCH_LIST AS\r\n" + //
                 "    (SELECT A.RECONCILE_ID, A.RECONCILE_DATE,\r\n" + //
@@ -213,7 +224,7 @@ public class ReconciliationRepository {
                 + //
                 "            AND ((TRIM(?) IS NULL) OR (X.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
                 "                                    OR (LOWER(X.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')) \r\n" + //
-                "            AND ((TRIM(?) IS NULL) OR (X.STATUS_MATCH IN (" + tst + ")))\r\n" + //
+                "            AND ((TRIM(?) IS NULL) OR (X.STATUS_MATCH IN (" + safeStatus + ")))\r\n" + //
                 "            \r\n" + //
                 "      GROUP BY X.CUSTOMER_CIF\r\n" + //
                 ")Z\r\n" + //
@@ -240,7 +251,10 @@ public class ReconciliationRepository {
     }
 
     public int countReconciliation(String search, String status, String reconcileDate) {
-        String tst = status.isBlank() ? "''" : status;
+        String safeStatus = (status == null || status.isBlank()) ? "''" : status.replaceAll("[^0-9,]", "");
+        if (safeStatus.isBlank()) {
+            safeStatus = "''";
+        }
         String sql = "WITH\r\n" + //
                 "  MATCH_LIST AS\r\n" + //
                 "    (SELECT A.RECONCILE_ID, A.RECONCILE_DATE,\r\n" + //
@@ -322,7 +336,7 @@ public class ReconciliationRepository {
                 + //
                 "            AND ((TRIM(?) IS NULL) OR (X.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
                 "                                     OR (LOWER(X.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "            AND ((TRIM(?) IS NULL) OR (X.STATUS_MATCH IN (" + tst + ")))\r\n" + //
+                "            AND ((TRIM(?) IS NULL) OR (X.STATUS_MATCH IN (" + safeStatus + ")))\r\n" + //
                 "\r\n" + //
                 "      GROUP BY X.CUSTOMER_CIF\r\n" + //
                 ")Z ";
@@ -331,12 +345,16 @@ public class ReconciliationRepository {
             return jdbcTemplate.queryForObject(sql, Integer.class, reconcileDate, reconcileDate, search, search,
                     search, status);
         } catch (Exception e) {
+            log.error("Error executing countReconciliation: {}", e.getMessage(), e);
             return 0;
         }
     }
 
     public List<Map<String, Object>> reconcileDashboard(String search, String status, String reconcileDate) {
-        String tst = status.isBlank() ? "''" : status;
+        String safeStatus = (status == null || status.isBlank()) ? "''" : status.replaceAll("[^0-9,]", "");
+        if (safeStatus.isBlank()) {
+            safeStatus = "''";
+        }
         String sql = "WITH\r\n" + //
                 "  MATCH_LIST AS\r\n" + //
                 "    (SELECT A.RECONCILE_ID, A.RECONCILE_DATE,\r\n" + //
@@ -421,20 +439,20 @@ public class ReconciliationRepository {
                 "      WHERE 1 = 1\r\n" + //
                 "            AND ((TRIM(?) IS NULL AND TRUNC(X.RECONCILE_DATE) = TRUNC(SYSDATE)) OR (TO_CHAR(X.RECONCILE_DATE, 'YYYY-MM-DD') = ?))\r\n"
                 + //
-                "            AND ((TRIM(?) IS NULL) OR (X.CUSTOMER_CIF = ?)\r\n" + //
+                "            AND ((TRIM(?) IS NULL) OR (X.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
                 "                                     OR (LOWER(X.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "            AND ((TRIM(?) IS NULL) OR (X.STATUS_MATCH IN (" + tst + ")))\r\n" + //
+                "            AND ((TRIM(?) IS NULL) OR (X.STATUS_MATCH IN (" + safeStatus + ")))\r\n" + //
                 "      GROUP BY X.CUSTOMER_CIF\r\n" + //
                 ")Z";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
             Map<String, Object> map = new HashMap<>();
 
-            double totalCollaterals = Double.parseDouble(rs.getString("TOTAL_COLLATERAL"));
-            double allMatchedCount = Double.parseDouble(rs.getString("MATCH_COUNT"));
+            double totalCollaterals = rs.getDouble("TOTAL_COLLATERAL");
+            double allMatchedCount = rs.getDouble("MATCH_COUNT");
             String matchRate = "0";
             if (totalCollaterals > 0 && allMatchedCount > 0) {
-                matchRate = String.valueOf(String.format("%.2f", (allMatchedCount / totalCollaterals) * 100));
+                matchRate = String.format("%.2f", (allMatchedCount / totalCollaterals) * 100);
             } else {
                 matchRate = "0";
             }
@@ -467,7 +485,7 @@ public class ReconciliationRepository {
                 "       T.CIM_NAME_CUSTOMER, T.T24_NAME_CUSTOMER,  \r\n" + //
                 "       T.CIM_EXPOSURE_VALUE, T.T24_EXPOSURE_VALUE\r\n" + //
                 "FROM CIM_RECONCILIATION T \r\n" + //
-                "WHERE T.CIF_MATCH = ? OR T.CIM_CIF_NUMBER = ? OR T.T24_CIF_NUMBER = ? \r\n" + //
+                "WHERE (T.CIF_MATCH = ? OR T.CIM_CIF_NUMBER = ? OR T.T24_CIF_NUMBER = ?) \r\n" + //
                 "      AND ((TRIM(?) IS NULL AND TRUNC(T.RECONCILE_DATE) = TRUNC(SYSDATE) ) OR (TO_CHAR(T.RECONCILE_DATE, 'YYYY-MM-DD') = ?))";
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> {
@@ -504,7 +522,9 @@ public class ReconciliationRepository {
 
     public List<Map<String, Object>> borrowAlertPage(int page, int size, String userId, String branch, String unitCode,
             String roleName) {
-        int offset = (page - 1) * size;
+        int safePage = Math.max(1, page);
+        int safeSize = size <= 0 ? 10 : size;
+        int offset = (safePage - 1) * safeSize;
         String sql = "SELECT Z.*, \r\n" + //
                 "       CASE\r\n" + //
                 "         WHEN Z.REMAIN_DAY < 0 THEN 'Overdue ' || ABS(Z.REMAIN_DAY)\r\n" + //
@@ -583,7 +603,7 @@ public class ReconciliationRepository {
                 "  JOIN CIM_BORROW_ITEM B ON A.BORROW_ID = B.BORROW_ID\r\n" + //
                 "  JOIN CIM_ENVELOPE E ON E.ENV_ID = B.ENV_ID\r\n" + //
                 "  JOIN BORROW_LIST F ON A.BORROW_ID = F.BORROW_ID \r\n" + //
-                "  WHERE A.RETURNED = 0 \r\n" + //
+                "  WHERE A.RETURNED = 0 AND A.STATUS = 10 \r\n" + //
                 "        AND (TRUNC(EX_RETURN_DATE) -TRUNC(SYSDATE)) <= 30\r\n" + //
                 "        AND ((? = 'Admin') OR (? IN ('ICD_Inputter') AND F.USER_ID = ?)\r\n" + //
                 "                            OR (? IN ('CMD_Inputter') AND A.UNIT_CODE = ?)\r\n" + //

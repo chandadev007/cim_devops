@@ -34,6 +34,7 @@ jobs:
 
       - name: Build and analyze with SonarQube
         env:
+          #Token: sqa_e53bd71cc24c64cb10df0f585c5778f5a08a46e6
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
         run: |

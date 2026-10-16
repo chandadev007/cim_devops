@@ -17,11 +17,17 @@ import org.springframework.stereotype.Repository;
 
 import com.main.model.UserHistory;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.main.utils.Utilities;
+
 import jakarta.annotation.PostConstruct;
 import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class ModificationRepository {
+
+    private static final Logger log = LoggerFactory.getLogger(ModificationRepository.class);
 
     @Value("${spring.datasource.applicationdb.schema}")
     private String dbSchema;
@@ -328,9 +334,8 @@ public class ModificationRepository {
             responseMap.put("out_id", out.get("OUT_ID"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\", \"out_id\": null}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing modificationCreateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureExceptionWithOutId(e);
         }
     }
 
@@ -364,9 +369,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing modificationEditCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -383,9 +387,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing modificationApproveCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -400,9 +403,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing modificationRejectCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -428,9 +430,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing mortgageModificationCreateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -452,9 +453,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing modificationUserLogCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -482,9 +482,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing collateralModificationCreateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -511,9 +510,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing mortgageModificationEditCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -543,9 +541,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing collateralModificationEditCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -561,9 +558,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing collateralModificationUpdateNoCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -579,9 +575,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing collateralModificationValidationCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -595,9 +590,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing modEnvValidateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -616,9 +610,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing modEnvItemValidateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -638,9 +631,8 @@ public class ModificationRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing modItemRemoveableCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 

@@ -4,7 +4,6 @@ import java.sql.Types;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,18 +13,21 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Repository;
-
 import com.main.model.Collateral;
 import com.main.model.Envelope;
 import com.main.model.Mortgage;
 import com.main.model.TemplateSelect;
 import com.main.model.UserHistory;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.main.utils.Utilities;
 import jakarta.annotation.PostConstruct;
 import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class EnvelopeRepository {
+
+    private static final Logger log = LoggerFactory.getLogger(EnvelopeRepository.class);
 
     @Value("${spring.datasource.applicationdb.schema}")
     private String dbSchema;
@@ -284,9 +286,8 @@ public class EnvelopeRepository {
             responseMap.put("out_env_id", out.get("OUT_ENV_ID"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\", \"out_entries_id\": null}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing envelopeCreateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureExceptionWithEnvId(e);
         }
     }
 
@@ -308,9 +309,8 @@ public class EnvelopeRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing envelopeEditCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -332,9 +332,8 @@ public class EnvelopeRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing mortgageCreateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -358,9 +357,8 @@ public class EnvelopeRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing mortgageEditCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -382,9 +380,8 @@ public class EnvelopeRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing collateralCreateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -415,9 +412,8 @@ public class EnvelopeRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing collateralEditCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -438,9 +434,8 @@ public class EnvelopeRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing envelopUserLogCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -457,9 +452,8 @@ public class EnvelopeRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing envelopeApproveCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -474,9 +468,8 @@ public class EnvelopeRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing envelopeRejectCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -492,9 +485,8 @@ public class EnvelopeRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing updateCollateralNoCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -508,9 +500,8 @@ public class EnvelopeRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing collateralValidationCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -525,9 +516,15 @@ public class EnvelopeRepository {
             responseMap.put("p_output", out.get("P_OUTPUT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\", \"p_output\": null}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing collateralExistCall: {}", e.getMessage(), e);
+            Map<String, Object> fallback = new HashMap<>();
+            fallback.put("p_result", "exception: " + (e.getMessage() != null ? e.getMessage() : "Database error"));
+            fallback.put("p_output", null);
+            try {
+                return objectMapper.writeValueAsString(fallback);
+            } catch (Exception ex) {
+                return "{\"p_result\":\"exception: Database error\",\"p_output\":null}";
+            }
         }
     }
 
@@ -542,9 +539,8 @@ public class EnvelopeRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing envelopeCheckBoxCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -730,12 +726,25 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND T.BRANCH_ID = ?))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND T.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10, 12, 13)))\r\n" + //
-                "     GROUP BY T.ENV_ID),\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10, 12, 13))) \r\n" + //
+                "     GROUP BY T.ENV_ID), \r\n" + //
+                "  BORROW_ITEM_ENV AS \r\n" + //
+                "    (SELECT X.BORROW_ID, X.ENV_ID, \r\n" + //
+                "            MAX(Y.ENV_NO) AS ENV_NO,\r\n" + //
+                "            MAX(Y.CUSTOMER_CIF) AS CUSTOMER_CIF, \r\n" + //
+                "            MAX(Y.CUSTOMER_NAME) AS CUSTOMER_NAME \r\n" + //
+                "     FROM CIM_BORROW_ITEM X LEFT JOIN CIM_ENVELOPE Y ON X.ENV_ID = Y.ENV_ID \r\n" + //
+                "     GROUP BY X.BORROW_ID, X.ENV_ID), \r\n" + //
+                "  BORROW_ENV_LIST AS\r\n" + //
+                "    (SELECT BORROW_ID,\r\n" + //
+                "            LISTAGG(ENV_NO, ', ') WITHIN GROUP (ORDER BY ENV_NO) AS ENV_NO\r\n" + //
+                "     FROM BORROW_ITEM_ENV\r\n" + //
+                "     GROUP BY BORROW_ID),\r\n" + //
                 "  BORROW_LIST AS\r\n" + //
                 "    (SELECT 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
                 "            MAX(C.BORROWER_NAME) AS BORROW_NAME,\r\n" + //
-                "            MAX(C.BORROWER_CIF) AS BORROWER_CIF,\r\n" + //
+                "            MAX(C.BORROWER_CIF) AS BORROWER_CIF, \r\n" + //
+                "            MAX(BE.ENV_NO) AS ENV_NO, \r\n" + //
                 "            MAX(C.PURPOSE) AS PURPOSE,\r\n" + //
                 "            MAX(C.DEPARTMENT) AS DEPARTMENT,\r\n" + //
                 "            TO_CHAR(MAX(C.EX_RETURN_DATE), 'YYYY-MM-DD') AS EX_RETURN_DATE,\r\n" + //
@@ -743,7 +752,8 @@ public class EnvelopeRepository {
                 "            TO_CHAR(MIN(D.DATE_TIME), 'YYYY-MM-DD HH24:MI:SS') AS SUBMITTED_DATE,\r\n" + //
                 "            MAX(D.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY D.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(D.DATE_TIME) AS DATE_TIME\r\n" + //
-                "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
+                "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID \r\n" + //
+                "                       JOIN BORROW_ENV_LIST BE ON BE.BORROW_ID = C.BORROW_ID \r\n" + //
                 "     WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
                 "           AND C.STATUS IN (10, 14)\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND C.UNIT_CODE = ? AND (D.USER_ID = ? AND D.STATUS = 1))\r\n"
@@ -757,12 +767,25 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS >= 10))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND C.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND C.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10, 14)))\r\n" + //
-                "     GROUP BY C.BORROW_ID),\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10, 14))) \r\n" + //
+                "     GROUP BY C.BORROW_ID), \r\n" + //
+                "  RELEASE_ITEM_ENV AS \r\n" + //
+                "    (SELECT RI.RELEASE_ID, RI.ENV_ID, \r\n" + //
+                "            MAX(Y.ENV_NO) AS ENV_NO,\r\n" + //
+                "            MAX(Y.CUSTOMER_CIF) AS CUSTOMER_CIF, \r\n" + //
+                "            MAX(Y.CUSTOMER_NAME) AS CUSTOMER_NAME \r\n" + //
+                "     FROM CIM_RELEASE_ITEM RI LEFT JOIN CIM_ENVELOPE Y ON RI.ENV_ID = Y.ENV_ID \r\n" + //
+                "     GROUP BY RI.RELEASE_ID, RI.ENV_ID), \r\n" + //
+                "  RELEASE_ENV_LIST AS\r\n" + //
+                "    (SELECT RELEASE_ID,\r\n" + //
+                "            LISTAGG(ENV_NO, ', ') WITHIN GROUP (ORDER BY ENV_NO) AS ENV_NO\r\n" + //
+                "     FROM RELEASE_ITEM_ENV\r\n" + //
+                "     GROUP BY RELEASE_ID),\r\n" + //
                 "  RELEASE_LIST AS\r\n" + //
                 "    (SELECT 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
                 "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE,\r\n" + //
                 "            MAX(E.REASON) AS REASON,\r\n" + //
+                "            MAX(RE.ENV_NO) AS ENV_NO, \r\n" + //
                 "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
                 "            MAX(CE.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
                 "            MAX(E.STATUS) AS STATUS,\r\n" + //
@@ -770,7 +793,8 @@ public class EnvelopeRepository {
                 "            MAX(F.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY F.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
-                "                        LEFT JOIN CIM_ENVELOPE CE ON E.CUSTOMER_CIF = CE.CUSTOMER_CIF\r\n" + //
+                "                        LEFT JOIN CIM_ENVELOPE CE ON E.CUSTOMER_CIF = CE.CUSTOMER_CIF \r\n" + //
+                "                        JOIN RELEASE_ENV_LIST RE ON RE.RELEASE_ID = E.RELEASE_ID\r\n" + //
                 "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
                 "           AND E.STATUS IN (10)\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND E.UNIT_CODE = ? AND (F.USER_ID = ? AND F.STATUS = 1))\r\n"
@@ -784,8 +808,8 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND E.BRANCH_ID = ? AND E.STATUS >= 10))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND E.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND E.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND E.STATUS IN (10)))\r\n" + //
-                "     GROUP BY E.RELEASE_ID), \r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND E.STATUS IN (10))) \r\n" + //
+                "     GROUP BY E.RELEASE_ID),\r\n" + //
                 "  MODIFY_LIST AS\r\n" + //
                 "    (SELECT 'Modify' AS APPROVAL_TYPE, 'Modify' AS ENV_TYPE, G.MODIFY_ID,\r\n" + //
                 "            MAX(CE.ENV_NO) AS ENV_NO,\r\n" + //
@@ -813,7 +837,7 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Authorizer' AND G.BRANCH_ID = ?))\r\n" + //
                 "           AND ((TRIM(?) IS NULL) OR (UPPER(?) = 'PENDING' AND G.STATUS IN (1, 2, 4, 6, 8))\r\n" + //
                 "                OR (UPPER(?) = 'REJECTED' AND G.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
-                "                OR (UPPER(?) = 'APPROVED' AND G.STATUS IN (10)))\r\n" + //
+                "                OR (UPPER(?) = 'APPROVED' AND G.STATUS IN (10))) \r\n" + //
                 "     GROUP BY G.MODIFY_ID)\r\n" + //
                 "SELECT Z.* FROM(\r\n" + //
                 "  SELECT EL.ENV_TYPE, TO_CHAR(EL.ENV_ID) AS ENV_ID, EL.ENV_NO, TO_CHAR(EL.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n"
@@ -822,12 +846,12 @@ public class EnvelopeRepository {
                 "         (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = EL.BOX_ID) AS BOX_NO,\r\n" + //
                 "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE,\r\n"
                 + //
-                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON, \r\n" + //
+                "         '' AS RELEASE_ID, '' AS RELEASE_DATE, '' AS REASON,\r\n" + //
                 "         '' AS MODIFY_ID, '' AS REQUEST_MODIFY_BY, '' AS REQUEST_MODIFY_DEPARTMENT,\r\n" + //
                 "         EL.STATUS, EL.SUBMITTED_DATE, EL.USER_NAME, EL.DATE_TIME\r\n" + //
                 "  FROM  ENVELOPE_LIST EL\r\n" + //
                 "  UNION ALL\r\n" + //
-                "  SELECT BL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "  SELECT BL.ENV_TYPE, '' AS ENV_ID, BL.ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
                 "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
                 "         TO_CHAR(BL.BORROW_ID) AS BORROW_ID, TO_CHAR(BL.BORROW_NAME) AS BORROW_NAME,\r\n" + //
                 "         TO_CHAR(BL.BORROWER_CIF) AS BORROWER_CIF, TO_CHAR(BL.PURPOSE) AS PURPOSE, TO_CHAR(BL.DEPARTMENT) AS DEPARTMENT,\r\n"
@@ -838,14 +862,14 @@ public class EnvelopeRepository {
                 "         BL.STATUS, BL.SUBMITTED_DATE, BL.USER_NAME, BL.DATE_TIME\r\n" + //
                 "  FROM BORROW_LIST BL\r\n" + //
                 "  UNION ALL\r\n" + //
-                "  SELECT RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "  SELECT RL.ENV_TYPE, '' AS ENV_ID, RL.ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
                 "         RL.CUSTOMER_CIF, RL.CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
                 "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE,\r\n"
                 + //
                 "         TO_CHAR(RL.RELEASE_ID) AS RELEASE_ID, RL.RELEASE_DATE, TO_CHAR(RL.REASON) AS REASON,\r\n" + //
                 "         '' AS MODIFY_ID, '' AS REQUEST_MODIFY_BY, '' AS REQUEST_MODIFY_DEPARTMENT,\r\n" + //
                 "         RL.STATUS, RL.SUBMITTED_DATE, RL.USER_NAME, RL.DATE_TIME\r\n" + //
-                "  FROM RELEASE_LIST RL \r\n" + //
+                "  FROM RELEASE_LIST RL\r\n" + //
                 "  UNION ALL\r\n" + //
                 "  SELECT ML.ENV_TYPE, '' AS ENV_ID, ML.ENV_NO, TO_CHAR(ML.RECEIPT_SHEET) AS RECEIPT_SHEET,\r\n" + //
                 "         ML.CUSTOMER_CIF, ML.CUSTOMER_NAME, TO_CHAR(ML.BOX_ID) AS BOX_ID,\r\n" + //
@@ -865,7 +889,7 @@ public class EnvelopeRepository {
                 "                             OR (Z.BORROWER_CIF LIKE '%' || ? || '%')\r\n" + //
                 "                             OR (LOWER(Z.BORROW_NAME) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (LOWER(Z.REASON) LIKE '%' || LOWER(?) || '%')))\r\n" + //
-                "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?))\r\n" + //
+                "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?)) \r\n" + //
                 "ORDER BY Z.DATE_TIME DESC\r\n" + //
                 "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY ";
 
@@ -892,6 +916,11 @@ public class EnvelopeRepository {
             envelope.put("releaseId", rs.getString("RELEASE_ID"));
             envelope.put("releaseDate", rs.getString("RELEASE_DATE"));
             envelope.put("reason", rs.getString("REASON"));
+            // modify
+            envelope.put("modifyId", rs.getString("MODIFY_ID"));
+            envelope.put("modifyBy", rs.getString("REQUEST_MODIFY_BY"));
+            envelope.put("modifyDepartment", rs.getString("REQUEST_MODIFY_DEPARTMENT"));
+            // status
             envelope.put("status", rs.getString("STATUS"));
             envelope.put("submittedDate", rs.getString("SUBMITTED_DATE"));
             envelope.put("actionBy", rs.getString("USER_NAME"));
@@ -1108,10 +1137,23 @@ public class EnvelopeRepository {
                 "                OR (UPPER(?) = 'REJECTED' AND T.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
                 "                OR (UPPER(?) = 'APPROVED' AND T.STATUS IN (10, 12, 13)))\r\n" + //
                 "     GROUP BY T.ENV_ID),\r\n" + //
+                "  BORROW_ITEM_ENV AS \r\n" + //
+                "    (SELECT X.BORROW_ID, X.ENV_ID, \r\n" + //
+                "            MAX(Y.ENV_NO) AS ENV_NO,\r\n" + //
+                "            MAX(Y.CUSTOMER_CIF) AS CUSTOMER_CIF, \r\n" + //
+                "            MAX(Y.CUSTOMER_NAME) AS CUSTOMER_NAME \r\n" + //
+                "     FROM CIM_BORROW_ITEM X LEFT JOIN CIM_ENVELOPE Y ON X.ENV_ID = Y.ENV_ID \r\n" + //
+                "     GROUP BY X.BORROW_ID, X.ENV_ID), \r\n" + //
+                "  BORROW_ENV_LIST AS\r\n" + //
+                "    (SELECT BORROW_ID,\r\n" + //
+                "            LISTAGG(ENV_NO, ', ') WITHIN GROUP (ORDER BY ENV_NO) AS ENV_NO\r\n" + //
+                "     FROM BORROW_ITEM_ENV\r\n" + //
+                "     GROUP BY BORROW_ID), \r\n" + //
                 "  BORROW_LIST AS\r\n" + //
                 "    (SELECT 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
                 "            MAX(C.BORROWER_NAME) AS BORROW_NAME,\r\n" + //
                 "            MAX(C.BORROWER_CIF) AS BORROWER_CIF,\r\n" + //
+                "            MAX(BE.ENV_NO) AS ENV_NO,\r\n" + //
                 "            MAX(C.PURPOSE) AS PURPOSE,\r\n" + //
                 "            MAX(C.DEPARTMENT) AS DEPARTMENT,\r\n" + //
                 "            TO_CHAR(MAX(C.EX_RETURN_DATE), 'YYYY-MM-DD') AS EX_RETURN_DATE,\r\n" + //
@@ -1120,6 +1162,7 @@ public class EnvelopeRepository {
                 "            MAX(D.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY D.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(D.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
+                "                       JOIN BORROW_ENV_LIST BE ON BE.BORROW_ID = C.BORROW_ID \r\n" + //
                 "     WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND C.UNIT_CODE = ? AND (D.USER_ID = ? AND D.STATUS = 1))\r\n"
                 + //
@@ -1134,10 +1177,23 @@ public class EnvelopeRepository {
                 "                OR (UPPER(?) = 'REJECTED' AND C.STATUS IN (3, 5, 7, 9, 11))\r\n" + //
                 "                OR (UPPER(?) = 'APPROVED' AND C.STATUS IN (10, 14)))\r\n" + //
                 "     GROUP BY C.BORROW_ID),\r\n" + //
+                "  RELEASE_ITEM_ENV AS \r\n" + //
+                "    (SELECT RI.RELEASE_ID, RI.ENV_ID, \r\n" + //
+                "            MAX(Y.ENV_NO) AS ENV_NO,\r\n" + //
+                "            MAX(Y.CUSTOMER_CIF) AS CUSTOMER_CIF, \r\n" + //
+                "            MAX(Y.CUSTOMER_NAME) AS CUSTOMER_NAME \r\n" + //
+                "     FROM CIM_RELEASE_ITEM RI LEFT JOIN CIM_ENVELOPE Y ON RI.ENV_ID = Y.ENV_ID \r\n" + //
+                "     GROUP BY RI.RELEASE_ID, RI.ENV_ID), \r\n" + //
+                "  RELEASE_ENV_LIST AS\r\n" + //
+                "    (SELECT RELEASE_ID,\r\n" + //
+                "            LISTAGG(ENV_NO, ', ') WITHIN GROUP (ORDER BY ENV_NO) AS ENV_NO\r\n" + //
+                "     FROM RELEASE_ITEM_ENV\r\n" + //
+                "     GROUP BY RELEASE_ID), \r\n" + //
                 "  RELEASE_LIST AS\r\n" + //
                 "    (SELECT 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
                 "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE,\r\n" + //
                 "            MAX(E.REASON) AS REASON,\r\n" + //
+                "            MAX(RE.ENV_NO) AS ENV_NO, \r\n" + //
                 "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
                 "            MAX(CE.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
                 "            MAX(E.STATUS) AS STATUS,\r\n" + //
@@ -1147,6 +1203,7 @@ public class EnvelopeRepository {
                 "     FROM CIM_RELEASE E\r\n" + //
                 "     LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
                 "     LEFT JOIN CIM_ENVELOPE CE ON E.CUSTOMER_CIF = CE.CUSTOMER_CIF\r\n" + //
+                "     JOIN RELEASE_ENV_LIST RE ON RE.RELEASE_ID = E.RELEASE_ID\r\n" + //
                 "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
                 "           AND ((? = 'Admin') OR (? = 'ICD_Inputter' AND E.UNIT_CODE = ? AND (F.USER_ID = ? AND F.STATUS = 1))\r\n"
                 + //
@@ -1203,7 +1260,7 @@ public class EnvelopeRepository {
                 "         EL.SUBMITTED_DATE, EL.USER_NAME, EL.DATE_TIME\r\n" + //
                 "  FROM  ENVELOPE_LIST EL\r\n" + //
                 "  UNION ALL\r\n" + //
-                "  SELECT BL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "  SELECT BL.ENV_TYPE, '' AS ENV_ID, BL.ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
                 "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
                 "         TO_CHAR(BL.BORROW_ID) AS BORROW_ID, TO_CHAR(BL.BORROW_NAME) AS BORROW_NAME,\r\n" + //
                 "         TO_CHAR(BL.BORROWER_CIF) AS BORROWER_CIF, TO_CHAR(BL.PURPOSE) AS PURPOSE, TO_CHAR(BL.DEPARTMENT) AS DEPARTMENT,\r\n"
@@ -1215,7 +1272,7 @@ public class EnvelopeRepository {
                 "         BL.SUBMITTED_DATE, BL.USER_NAME, BL.DATE_TIME\r\n" + //
                 "  FROM BORROW_LIST BL\r\n" + //
                 "  UNION ALL\r\n" + //
-                "  SELECT RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "  SELECT RL.ENV_TYPE, '' AS ENV_ID, RL.ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
                 "         RL.CUSTOMER_CIF, RL.CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
                 "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE,\r\n"
                 + //
@@ -1502,10 +1559,23 @@ public class EnvelopeRepository {
                 "           AND A.STATUS = 3\r\n" + //
                 "           AND ((? = 'Admin') OR (? IN ('CSD_Authorizer', 'RMD_Authorizer')))\r\n" + //
                 "     GROUP BY A.CYCLE_ID),\r\n" + //
+                "  BORROW_ITEM_ENV AS \r\n" + //
+                "    (SELECT X.BORROW_ID, X.ENV_ID, \r\n" + //
+                "            MAX(Y.ENV_NO) AS ENV_NO,\r\n" + //
+                "            MAX(Y.CUSTOMER_CIF) AS CUSTOMER_CIF, \r\n" + //
+                "            MAX(Y.CUSTOMER_NAME) AS CUSTOMER_NAME \r\n" + //
+                "     FROM CIM_BORROW_ITEM X LEFT JOIN CIM_ENVELOPE Y ON X.ENV_ID = Y.ENV_ID \r\n" + //
+                "     GROUP BY X.BORROW_ID, X.ENV_ID), \r\n" + //
+                "  BORROW_ENV_LIST AS\r\n" + //
+                "    (SELECT BORROW_ID,\r\n" + //
+                "            LISTAGG(ENV_NO, ', ') WITHIN GROUP (ORDER BY ENV_NO) AS ENV_NO\r\n" + //
+                "     FROM BORROW_ITEM_ENV\r\n" + //
+                "     GROUP BY BORROW_ID), \r\n" + //
                 "  BORROW_LIST AS\r\n" + //
                 "    (SELECT 'Borrow' AS APPROVAL_TYPE, 'Borrow' AS ENV_TYPE, C.BORROW_ID,\r\n" + //
                 "            MAX(C.BORROWER_NAME) AS BORROW_NAME,\r\n" + //
                 "            MAX(C.BORROWER_CIF) AS BORROWER_CIF,\r\n" + //
+                "            MAX(BE.ENV_NO) AS ENV_NO,\r\n" + //
                 "            MAX(C.PURPOSE) AS PURPOSE,\r\n" + //
                 "            MAX(C.DEPARTMENT) AS DEPARTMENT,\r\n" + //
                 "            MAX(C.STATUS) AS STATUS,\r\n" + //
@@ -1514,6 +1584,7 @@ public class EnvelopeRepository {
                 "            MAX(D.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY D.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(D.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_BORROW C LEFT JOIN CIM_USER_LOG D ON C.BORROW_ID = D.TABLE_ID\r\n" + //
+                "                       JOIN BORROW_ENV_LIST BE ON BE.BORROW_ID = C.BORROW_ID \r\n" + //
                 "     WHERE D.TABLE_NAME = 'CIM_BORROW'\r\n" + //
                 "           AND ((? = 'Admin' AND C.STATUS IN (1, 2, 4, 6, 8)) OR (? = 'ICD_Authorizer' AND C.UNIT_CODE = ? AND C.STATUS = 1)\r\n"
                 + //
@@ -1522,10 +1593,23 @@ public class EnvelopeRepository {
                 "                OR (? = 'CSD_Inputter' AND C.BRANCH_ID = ? AND C.STATUS = 6)\r\n" + //
                 "                OR (? = 'CSD_Authorizer' AND C.BRANCH_ID = ? AND C.STATUS = 8))\r\n" + //
                 "     GROUP BY C.BORROW_ID),\r\n" + //
+                "  RELEASE_ITEM_ENV AS \r\n" + //
+                "    (SELECT RI.RELEASE_ID, RI.ENV_ID, \r\n" + //
+                "            MAX(Y.ENV_NO) AS ENV_NO,\r\n" + //
+                "            MAX(Y.CUSTOMER_CIF) AS CUSTOMER_CIF, \r\n" + //
+                "            MAX(Y.CUSTOMER_NAME) AS CUSTOMER_NAME \r\n" + //
+                "     FROM CIM_RELEASE_ITEM RI LEFT JOIN CIM_ENVELOPE Y ON RI.ENV_ID = Y.ENV_ID \r\n" + //
+                "     GROUP BY RI.RELEASE_ID, RI.ENV_ID), \r\n" + //
+                "  RELEASE_ENV_LIST AS\r\n" + //
+                "    (SELECT RELEASE_ID,\r\n" + //
+                "            LISTAGG(ENV_NO, ', ') WITHIN GROUP (ORDER BY ENV_NO) AS ENV_NO\r\n" + //
+                "     FROM RELEASE_ITEM_ENV\r\n" + //
+                "     GROUP BY RELEASE_ID), \r\n" + //
                 "  RELEASE_LIST AS\r\n" + //
                 "    (SELECT 'Release' AS APPROVAL_TYPE, 'Release' AS ENV_TYPE, E.RELEASE_ID,\r\n" + //
                 "            TO_CHAR(MAX(E.RELEASE_DATE), 'YYYY-MM-DD') AS RELEASE_DATE,\r\n" + //
                 "            MAX(E.REASON) AS REASON,\r\n" + //
+                "            MAX(RE.ENV_NO) AS ENV_NO, \r\n" + //
                 "            MAX(E.CUSTOMER_CIF) AS CUSTOMER_CIF,\r\n" + //
                 "            MAX(CE.CUSTOMER_NAME) AS CUSTOMER_NAME,\r\n" + //
                 "            MAX(E.STATUS) AS STATUS,\r\n" + //
@@ -1533,7 +1617,8 @@ public class EnvelopeRepository {
                 "            MAX(F.USER_NAME) KEEP (DENSE_RANK FIRST ORDER BY F.DATE_TIME) AS USER_NAME,\r\n" + //
                 "            MAX(F.DATE_TIME) AS DATE_TIME\r\n" + //
                 "     FROM CIM_RELEASE E LEFT JOIN CIM_USER_LOG F ON E.RELEASE_ID = F.TABLE_ID\r\n" + //
-                "                        LEFT JOIN CIM_ENVELOPE CE ON E.CUSTOMER_CIF = CE.CUSTOMER_CIF\r\n" + //
+                "                        LEFT JOIN CIM_ENVELOPE CE ON E.CUSTOMER_CIF = CE.CUSTOMER_CIF \r\n" + //
+                "                        JOIN RELEASE_ENV_LIST RE ON RE.RELEASE_ID = E.RELEASE_ID\r\n" + //
                 "     WHERE F.TABLE_NAME = 'CIM_RELEASE'\r\n" + //
                 "           AND ((? = 'Admin' AND E.STATUS IN (1, 2, 4, 6, 8)) OR (? = 'ICD_Authorizer' AND E.UNIT_CODE = ? AND E.STATUS = 1)\r\n"
                 + //
@@ -1591,7 +1676,7 @@ public class EnvelopeRepository {
                 "         Y.SUBMITTED_DATE, Y.USER_NAME, Y.DATE_TIME\r\n" + //
                 "  FROM CYCLE_LIST Y\r\n" + //
                 "  UNION ALL\r\n" + //
-                "  SELECT BL.APPROVAL_TYPE, BL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "  SELECT BL.APPROVAL_TYPE, BL.ENV_TYPE, '' AS ENV_ID, BL.ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
                 "         '' AS CUSTOMER_CIF, '' AS CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
                 "         '' AS CYCLE_ID, '' AS CYCLE_NO, '' AS DESCRIPTION,\r\n" + //
                 "         TO_CHAR(BL.BORROW_ID) AS BORROW_ID, TO_CHAR(BL.BORROW_NAME) AS BORROW_NAME,\r\n" + //
@@ -1604,7 +1689,7 @@ public class EnvelopeRepository {
                 "         BL.SUBMITTED_DATE, BL.USER_NAME, BL.DATE_TIME\r\n" + //
                 "  FROM BORROW_LIST BL\r\n" + //
                 "  UNION ALL\r\n" + //
-                "  SELECT RL.APPROVAL_TYPE, RL.ENV_TYPE, '' AS ENV_ID, '' AS ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
+                "  SELECT RL.APPROVAL_TYPE, RL.ENV_TYPE, '' AS ENV_ID, RL.ENV_NO, '' AS RECEIPT_SHEET,\r\n" + //
                 "         RL.CUSTOMER_CIF, RL.CUSTOMER_NAME, '' AS BOX_ID, '' AS BOX_NO,\r\n" + //
                 "         '' AS CYCLE_ID, '' AS CYCLE_NO, '' AS DESCRIPTION,\r\n" + //
                 "         '' AS BORROW_ID, '' AS BORROW_NAME, '' AS BORROWER_CIF, '' AS PURPOSE, '' AS DEPARTMENT, '' AS EX_RETURN_DATE,\r\n"

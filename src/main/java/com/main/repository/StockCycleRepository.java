@@ -4,7 +4,6 @@ import java.sql.Types;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,15 +13,18 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Repository;
-
 import com.main.model.StockCycle;
 import com.main.model.UserHistory;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.main.utils.Utilities;
 import jakarta.annotation.PostConstruct;
 import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class StockCycleRepository {
+
+    private static final Logger log = LoggerFactory.getLogger(StockCycleRepository.class);
 
     @Value("${spring.datasource.applicationdb.schema}")
     private String dbSchema;
@@ -297,9 +299,8 @@ public class StockCycleRepository {
             responseMap.put("out_id", out.get("OUT_ID"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\", \"out_id\": null}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleCreateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureExceptionWithOutId(e);
         }
     }
 
@@ -316,9 +317,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleMembersCreateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -338,9 +338,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleMembersEditCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -355,9 +354,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleBoxesCreateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -374,9 +372,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleBoxesEditCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -390,9 +387,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleApproveCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -406,9 +402,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleRejectCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -422,9 +417,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleSubmitCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -442,9 +436,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleEnvStatusCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -460,9 +453,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleEnvUndoCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -484,9 +476,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleUserLogCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -508,9 +499,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleEnvUserLogCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -525,9 +515,15 @@ public class StockCycleRepository {
             responseMap.put("p_out_message", out.get("P_OUT_MESSAGE"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\", \"p_out_message\": null}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleItemValidateCall: {}", e.getMessage(), e);
+            Map<String, Object> fallback = new HashMap<>();
+            fallback.put("p_result", "exception: " + (e.getMessage() != null ? e.getMessage() : "Database error"));
+            fallback.put("p_out_message", null);
+            try {
+                return objectMapper.writeValueAsString(fallback);
+            } catch (Exception ex) {
+                return "{\"p_result\":\"exception: Database error\",\"p_out_message\":null}";
+            }
         }
     }
 
@@ -541,9 +537,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleBoxValidateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -559,9 +554,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleEnvEditValidateCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -578,9 +572,8 @@ public class StockCycleRepository {
             responseMap.put("p_result", out.get("P_RESULT"));
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
-            e.printStackTrace();
-            return String.format("{\"p_result\": \"exception: %s\"}",
-                    e.getMessage().replace("\"", "\\\""));
+            log.error("Error executing cycleEditCall: {}", e.getMessage(), e);
+            return Utilities.formatProcedureException(e);
         }
     }
 
@@ -1054,13 +1047,14 @@ public class StockCycleRepository {
     }
 
     public String getEnvelopeQR(String cycleId, String boxId, String envId) {
-        String sql = "SELECT QR_CODE  \r\n" + //
-                "FROM CIM_CYCLE_ENVELOPE \r\n" + //
-                "WHERE CYCLE_ID = ? AND BOX_ID = ? AND ENV_ID = ? \r\n" + //
-                "FETCH FIRST 1 ROW ONLY";
+        String sql = "SELECT QR_CODE FROM CIM_CYCLE_ENVELOPE "
+                + "WHERE CYCLE_ID = ? AND BOX_ID = ? AND ENV_ID = ? "
+                + "FETCH FIRST 1 ROW ONLY";
 
-        String qrContent = "";
-        qrContent = jdbcTemplate.queryForObject(sql, String.class, cycleId, boxId, envId);
-        return qrContent;
+        List<String> results = jdbcTemplate.queryForList(sql, String.class, cycleId, boxId, envId);
+        if (results.isEmpty()) {
+            return "";
+        }
+        return results.get(0);
     }
 }

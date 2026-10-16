@@ -105,13 +105,33 @@ public class ReconcileController {
             Map<String, Object> result = reconciliationService.getDashboardCount(branchId, unitCode, userId, roleName);
             Map<String, Object> reconcileResult = reconciliationService.reconcileDashboard(reconcileSearch,
                     recolcileStatus, reconcileDate);
-            result.put("totalReconcile", reconcileResult.get("totalCollaterals").toString());
-            result.put("mismatch", (Integer.parseInt(reconcileResult.get("mismatchCount").toString())
-                    + Integer.parseInt(reconcileResult.get("missingCount").toString())));
+
             result.put("countApproval",
                     envelopeService.countApprovalEnvelope(search, type, roleName, branchId, unitCode, userId));
-            result.put("countReconcile", (Integer.parseInt(reconcileResult.get("mismatchCount").toString())
-                    + Integer.parseInt(reconcileResult.get("missingCount").toString())));
+
+            if (reconcileResult != null) {
+                Object totalCollaterals = reconcileResult.get("totalCollaterals");
+                result.put("totalReconcile", totalCollaterals != null ? totalCollaterals.toString() : "0");
+                int mismatchCount = 0;
+                int missingCount = 0;
+                try {
+                    if (reconcileResult.get("mismatchCount") != null) {
+                        mismatchCount = (int) Double.parseDouble(reconcileResult.get("mismatchCount").toString().trim());
+                    }
+                    if (reconcileResult.get("missingCount") != null) {
+                        missingCount = (int) Double.parseDouble(reconcileResult.get("missingCount").toString().trim());
+                    }
+                } catch (Exception ex) {
+                    log.warn("Failed to parse mismatch or missing count: {}", ex.getMessage());
+                }
+                int totalMismatch = mismatchCount + missingCount;
+                result.put("mismatch", totalMismatch);
+                result.put("countReconcile", totalMismatch);
+            } else {
+                result.put("totalReconcile", 0);
+                result.put("mismatch", 0);
+                result.put("countReconcile", 0);
+            }
 
             TemplateResponse<Map<String, Object>> response = utilities.buildResponse(result,
                     "Process executed successfully");
