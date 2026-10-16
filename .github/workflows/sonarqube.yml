@@ -43,4 +43,4 @@ jobs:
             -Dsonar.projectKey=cim \
             -Dsonar.host.url=${{ secrets.SONAR_HOST_URL }} \
             -Dsonar.qualitygate.wait=true \
-            -Dsonar.qualitygate.timeout=300
+            -Dsonar.qualitygate.timeout=500
