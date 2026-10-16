@@ -1,28 +1,76 @@
-name: CI & Auto-Merge to Main
+name: SonarQube, Auto-Merge & Notify
 
-# Runs after the "SonarQube Analysis" workflow finishes on dev.
 on:
-  workflow_run:
-    workflows: ["SonarQube Analysis"]
-    types: [completed]
-    branches: [dev]
+  push:
+    branches:
+      - dev
+  pull_request:
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   # -----------------------------------------------------------
-  # Job 1: Merge dev into main only if SonarQube passed
+  # Job 1: Build, test and SonarQube analysis (waits for Quality Gate)
+  # -----------------------------------------------------------
+  sonarqube:
+    name: SonarQube Analysis
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
+      - name: Build, test and analyze with SonarQube
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          ./mvnw -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+            -Dsonar.projectKey=cim \
+            -Dsonar.host.url=${{ secrets.SONAR_HOST_URL }} \
+            -Dsonar.qualitygate.wait=true \
+            -Dsonar.qualitygate.timeout=500
+
+  # -----------------------------------------------------------
+  # Job 2: Merge dev into main only if SonarQube passed (push only)
   # -----------------------------------------------------------
   auto-merge:
     name: Merge dev into main
-    if: >
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push'
-    runs-on: ubuntu-latest
+    needs: sonarqube
+    if: github.event_name == 'push' && needs.sonarqube.result == 'success'
+    runs-on: ubuntu-24.04
     steps:
+      - name: Verify SonarQube Quality Gate is PASSED
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          STATUS=$(curl -s -u "$SONAR_TOKEN:" \
+            -H "ngrok-skip-browser-warning: true" \
+            "$SONAR_HOST_URL/api/qualitygates/project_status?projectKey=cim" \
+            | jq -r '.projectStatus.status')
+          echo "SonarQube Quality Gate status: $STATUS"
+          if [ "$STATUS" != "OK" ]; then
+            echo "Quality Gate is not PASSED. Merge cancelled."
+            exit 1
+          fi
+
       - name: Checkout main branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: main
           fetch-depth: 0
@@ -35,20 +83,45 @@ jobs:
       - name: Fetch dev and merge the analyzed commit
         run: |
           git fetch origin dev
-          git merge ${{ github.event.workflow_run.head_sha }} --no-ff -m "chore: auto-merge dev to main after SonarQube passed [skip ci]"
+          git merge ${{ github.sha }} --no-ff -m "chore: auto-merge dev to main after SonarQube passed [skip ci]"
 
       - name: Push to main
         run: git push origin main
 
   # -----------------------------------------------------------
-  # Job 2: Email the result (runs on success AND failure)
+  # Job 3: Email the result (runs on success AND failure, push only)
   # -----------------------------------------------------------
   notify:
     name: Send email result
-    needs: auto-merge
-    if: always() && github.event.workflow_run.event == 'push'
-    runs-on: ubuntu-latest
+    needs: [sonarqube, auto-merge]
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-24.04
     steps:
+      - name: Get SonarQube results
+        id: metrics
+        continue-on-error: true
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          RESP=$(curl -s -u "$SONAR_TOKEN:" \
+            -H "ngrok-skip-browser-warning: true" \
+            "$SONAR_HOST_URL/api/measures/component?component=cim&metricKeys=vulnerabilities,bugs,code_smells,security_rating,reliability_rating,sqale_rating,coverage,duplicated_lines_density,security_hotspots_reviewed,ncloc")
+          get() { echo "$RESP" | jq -r --arg k "$1" '.component.measures[]? | select(.metric==$k) | .value' | head -n1; }
+          rating() { case "${1%.*}" in 1) echo A;; 2) echo B;; 3) echo C;; 4) echo D;; 5) echo E;; *) echo "n/a";; esac; }
+          GATE=$(curl -s -u "$SONAR_TOKEN:" -H "ngrok-skip-browser-warning: true" \
+            "$SONAR_HOST_URL/api/qualitygates/project_status?projectKey=cim" | jq -r '.projectStatus.status')
+          V=$(get vulnerabilities); B=$(get bugs); S=$(get code_smells)
+          COV=$(get coverage); DUP=$(get duplicated_lines_density); HOT=$(get security_hotspots_reviewed); LOC=$(get ncloc)
+          echo "gate=$( [ "$GATE" = "OK" ] && echo Passed || echo "${GATE:-n/a}" )" >> "$GITHUB_OUTPUT"
+          echo "security=$(rating "$(get security_rating)") (${V:-n/a} issues)" >> "$GITHUB_OUTPUT"
+          echo "reliability=$(rating "$(get reliability_rating)") (${B:-n/a} issues)" >> "$GITHUB_OUTPUT"
+          echo "maintainability=$(rating "$(get sqale_rating)") (${S:-n/a} issues)" >> "$GITHUB_OUTPUT"
+          echo "hotspots=${HOT:-n/a}%" >> "$GITHUB_OUTPUT"
+          echo "coverage=${COV:-0}%" >> "$GITHUB_OUTPUT"
+          echo "duplications=${DUP:-n/a}%" >> "$GITHUB_OUTPUT"
+          echo "loc=${LOC:-n/a}" >> "$GITHUB_OUTPUT"
+
       - name: Send email
         uses: dawidd6/action-send-mail@v6
         with:
@@ -64,13 +137,23 @@ jobs:
             Result: ${{ needs.auto-merge.result == 'success' && 'SonarQube PASSED, dev was merged into main.' || 'SonarQube or merge FAILED, dev was NOT merged into main.' }}
 
             Repository:        ${{ github.repository }}
-            Branch:            ${{ github.event.workflow_run.head_branch }}
-            Commit:            ${{ github.event.workflow_run.head_sha }}
-            Commit message:    ${{ github.event.workflow_run.head_commit.message }}
-            Pushed by:         ${{ github.event.workflow_run.actor.login }}
+            Branch:            ${{ github.ref_name }}
+            Commit:            ${{ github.sha }}
+            Commit message:    ${{ github.event.head_commit.message }}
+            Pushed by:         ${{ github.actor }}
 
-            SonarQube result:  ${{ github.event.workflow_run.conclusion }}
+            SonarQube result:  ${{ needs.sonarqube.result }}
             Auto-merge result: ${{ needs.auto-merge.result }}
 
-            SonarQube run:     ${{ github.event.workflow_run.html_url }}
-            This run:          ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            ---- SonarQube results (project: cim) ----
+            Quality Gate:      ${{ steps.metrics.outputs.gate }}
+            Security:          ${{ steps.metrics.outputs.security }}
+            Reliability:       ${{ steps.metrics.outputs.reliability }}
+            Maintainability:   ${{ steps.metrics.outputs.maintainability }}
+            Hotspots reviewed: ${{ steps.metrics.outputs.hotspots }}
+            Coverage:          ${{ steps.metrics.outputs.coverage }}
+            Duplications:      ${{ steps.metrics.outputs.duplications }}
+            Lines of code:     ${{ steps.metrics.outputs.loc }}
+            Dashboard:         ${{ secrets.SONAR_HOST_URL }}/dashboard?id=cim
+
+            Workflow run:      ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
