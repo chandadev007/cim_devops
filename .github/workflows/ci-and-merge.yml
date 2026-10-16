@@ -58,11 +58,22 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
         run: |
-          STATUS=$(curl -s -u "$SONAR_TOKEN:" \
-            -H "ngrok-skip-browser-warning: true" \
-            "$SONAR_HOST_URL/api/qualitygates/project_status?projectKey=cim" \
-            | jq -r '.projectStatus.status')
-          echo "SonarQube Quality Gate status: $STATUS"
+          # keep only scheme://host[:port] (removes trailing "/" or any extra path)
+          BASE=$(echo "$SONAR_HOST_URL" | sed -E 's#^(https?://[^/]+).*#\1#')
+          STATUS=""
+          for i in 1 2 3 4 5; do
+            RESP=$(curl -s -m 30 -u "$SONAR_TOKEN:" \
+              -H "ngrok-skip-browser-warning: true" \
+              "$BASE/api/qualitygates/project_status?projectKey=cim" || true)
+            STATUS=$(echo "$RESP" | jq -r '.projectStatus.status' 2>/dev/null || true)
+            if [ -n "$STATUS" ] && [ "$STATUS" != "null" ]; then
+              break
+            fi
+            echo "Attempt $i: SonarQube did not return valid JSON. Start of response: ${RESP:0:200}"
+            STATUS=""
+            sleep 10
+          done
+          echo "SonarQube Quality Gate status: ${STATUS:-unknown}"
           if [ "$STATUS" != "OK" ]; then
             echo "Quality Gate is not PASSED. Merge cancelled."
             exit 1
@@ -86,3 +97,27 @@ jobs:
 
       - name: Push to main
         run: git push origin main
+
+  # -----------------------------------------------------------
+  # Job 3: Deploy main to Docker (runs on YOUR PC via self-hosted runner)
+  # -----------------------------------------------------------
+  deploy:
+    name: Deploy to Docker
+    needs: auto-merge
+    if: needs.auto-merge.result == 'success'
+    runs-on: self-hosted
+    steps:
+      - name: Checkout main branch (merged code)
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Build and start containers
+        shell: pwsh
+        run: |
+          docker compose up -d --build
+          docker image prune -f
+
+      - name: Show running containers
+        shell: pwsh
+        run: docker compose ps
