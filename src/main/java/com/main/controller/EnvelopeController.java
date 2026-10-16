@@ -12,25 +12,14 @@ import com.main.model.TemplateResponseWithPagination;
 import com.main.service.EnvelopeService;
 import com.main.utils.Utilities;
 
+import static com.main.constant.WorkflowConstants.*;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 public class EnvelopeController {
 
     private static final Logger log = LoggerFactory.getLogger(EnvelopeController.class);
-
-    // Workflow stage codes
-    private static final String STAGE_ICD = "1.1";
-    private static final String STAGE_CMD_INPUTTER = "2.1";
-    private static final String STAGE_CMD_AUTHORIZER = "3.1";
-    private static final String STAGE_CSD_INPUTTER = "4.1";
-    private static final String STAGE_CSD_AUTHORIZER = "5.1";
-
-    // Audit log actions
-    private static final String ACTION_CREATE = "CREATE";
-    private static final String ACTION_EDIT = "EDIT/UPDATE";
-    private static final String ACTION_APPROVE = "CHECK/APPROVE";
-    private static final String ACTION_REJECT = "REJECT";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Utilities utilities;

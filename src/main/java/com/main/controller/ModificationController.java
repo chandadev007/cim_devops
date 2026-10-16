@@ -13,6 +13,7 @@ import com.main.model.TemplateResponse;
 import com.main.service.EnvelopeService;
 import com.main.service.ModificationService;
 import com.main.utils.Utilities;
+import static com.main.constant.WorkflowConstants.*;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -20,19 +21,6 @@ import tools.jackson.databind.ObjectMapper;
 public class ModificationController {
 
     private static final Logger log = LoggerFactory.getLogger(ModificationController.class);
-
-    // Workflow stage codes
-    private static final String STAGE_ICD = "1.1";
-    private static final String STAGE_CMD_INPUTTER = "2.1";
-    private static final String STAGE_CMD_AUTHORIZER = "3.1";
-    private static final String STAGE_CSD_INPUTTER = "4.1";
-    private static final String STAGE_CSD_AUTHORIZER = "5.1";
-
-    // Audit log actions
-    private static final String ACTION_CREATE = "CREATE";
-    private static final String ACTION_EDIT = "EDIT/UPDATE";
-    private static final String ACTION_APPROVE = "CHECK/APPROVE";
-    private static final String ACTION_REJECT = "REJECT";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Utilities utilities;
@@ -75,112 +63,42 @@ public class ModificationController {
         }
     }
 
+    private record ModificationData(String envId, String receiptSheet, String boxId, String customerCif,
+            String customerName, String receiveDate, String registerDate, String address, String modifyBy,
+            String modifyDepartment, String reason) {
+        static ModificationData from(JsonNode data) {
+            return new ModificationData(
+                    data.path("envId").asString(),
+                    data.path("receiptSheet").asString(),
+                    data.path("boxId").asString(),
+                    data.path("customerCif").asString(),
+                    data.path("customerName").asString(),
+                    data.path("receiveDate").asString(),
+                    data.path("registerDate").asString(),
+                    data.path("address").asString(),
+                    data.path("modifyBy").asString(),
+                    data.path("modifyDepartment").asString(),
+                    data.path("reason").asString()
+            );
+        }
+    }
+
     // cim_601: Modification Create
     public ResponseEntity<?> cim_601(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
-            String envId = data.path("envId").asString();
-            String receiptSheet = data.path("receiptSheet").asString();
-            String boxId = data.path("boxId").asString();
-            String customerCif = data.path("customerCif").asString();
-            String customerName = data.path("customerName").asString();
-            String receiveDate = data.path("receiveDate").asString();
-            String registerDate = data.path("registerDate").asString();
-            String address = data.path("address").asString();
-            String modifyBy = data.path("modifyBy").asString();
-            String modifyDepartment = data.path("modifyDepartment").asString();
-            String reason = data.path("reason").asString();
-
-            // envelope validation
-            if (utilities.isBlank(envId)) {
-                return utilities.failure("envId is required");
-            }
-            String envValidate = modificationService.modEnvValidate(envId);
-            JsonNode envValidateNode = objectMapper.readTree(envValidate);
-            String envValidateResult = envValidateNode.path("p_result").asString();
-            if (!utilities.isSuccess(envValidateResult)) {
-                return utilities.failure(envValidateResult);
-            }
-
-            // envelope item validation
+            ModificationData modData = ModificationData.from(data);
             JsonNode mortgages = data.path("mortgages");
-            String mortgageIdJoined = StreamSupport.stream(mortgages.spliterator(), false)
-                    .map(n -> n.path("mortgageId"))
-                    .filter(n -> !n.isMissingNode() && !n.isNull())
-                    .map(n -> n.asString())
-                    .filter(s -> !s.isBlank())
-                    .collect(Collectors.joining(", "));
-
-            if (mortgageIdJoined != null && !mortgageIdJoined.isEmpty()) {
-                String result = modificationService.modItemRemoveable(mortgageIdJoined, "1", envId);
-                JsonNode validateNode = objectMapper.readTree(result);
-                String validateResult = validateNode.path("p_result").asString();
-                if (!utilities.isSuccess(validateResult)) {
-                    return utilities.failure(validateResult);
-                }
-            }
             JsonNode collaterals = data.path("collaterals");
-            String collateralIdJoined = StreamSupport.stream(collaterals.spliterator(), false)
-                    .map(n -> n.path("collateralId"))
-                    .filter(n -> !n.isMissingNode() && !n.isNull())
-                    .map(n -> n.asString())
-                    .filter(s -> !s.isBlank())
-                    .collect(Collectors.joining(", "));
-
-            if (collateralIdJoined != null && !collateralIdJoined.isEmpty()) {
-                String result = modificationService.modItemRemoveable(collateralIdJoined, "2", envId);
-                JsonNode validateNode = objectMapper.readTree(result);
-                String validateResult = validateNode.path("p_result").asString();
-                if (!utilities.isSuccess(validateResult)) {
-                    return utilities.failure(validateResult);
-                }
-            }
-
-            String validateResult = "";
-            // mortgage
-            if (mortgages != null && mortgages.isArray()) {
-                for (JsonNode mortgage : mortgages) {
-                    String mortgageId = mortgage.path("mortgageId").asString();
-                    String mortgageValidate = modificationService.modEnvItemValidate("1", mortgageId);
-                    JsonNode mortgageValidateNode = objectMapper.readTree(mortgageValidate);
-                    String mortgageValidateResult = mortgageValidateNode.path("p_result").asString();
-                    if (!utilities.isSuccess(mortgageValidateResult)) {
-                        if (validateResult == null || validateResult.isEmpty()) {
-                            validateResult = mortgageValidateResult;
-                        } else {
-                            validateResult += ", " + mortgageValidateResult;
-                        }
-                    }
-                }
-            } else {
-                return utilities.failure("Mortgage item not allow null or empty");
-            }
-
-            // collateral
-            if (collaterals != null && collaterals.isArray()) {
-                for (JsonNode collateral : collaterals) {
-                    String collateralId = collateral.path("collateralId").asString();
-                    String collateralValidate = modificationService.modEnvItemValidate("2", collateralId);
-                    JsonNode collateralValidateNode = objectMapper.readTree(collateralValidate);
-                    String collateralValidateResult = collateralValidateNode.path("p_result").asString();
-                    if (!utilities.isSuccess(collateralValidateResult)) {
-                        if (validateResult == null || validateResult.isEmpty()) {
-                            validateResult = collateralValidateResult;
-                        } else {
-                            validateResult += ", " + collateralValidateResult;
-                        }
-                    }
-                }
-                if (validateResult != null && !validateResult.isEmpty()) {
-                    return utilities.failure(validateResult + " are processing in other modules, unable to modify");
-                }
-            } else {
-                return utilities.failure("Collateral item not allow null or empty");
+            ResponseEntity<?> validationError = validateModification(modData.envId(), mortgages, collaterals, "other modules");
+            if (validationError != null) {
+                return validationError;
             }
 
             // init modification
-            String procedureResult = modificationService.modificationCreate(branchId, unitCode, envId, receiptSheet,
-                    boxId, customerCif,
-                    customerName, receiveDate, registerDate, address, modifyBy, modifyDepartment, reason);
+            String procedureResult = modificationService.modificationCreate(branchId, unitCode, modData.envId(),
+                    modData.receiptSheet(), modData.boxId(), modData.customerCif(), modData.customerName(),
+                    modData.receiveDate(), modData.registerDate(), modData.address(), modData.modifyBy(),
+                    modData.modifyDepartment(), modData.reason());
             JsonNode procedureNode = objectMapper.readTree(procedureResult);
             String pResult = procedureNode.path("p_result").asString();
             String outId = procedureNode.path("out_id").asString();
@@ -203,7 +121,7 @@ public class ModificationController {
                     String copySign = mortgage.path("copySign").asString();
                     String copy = mortgage.path("copy").asString();
 
-                    modificationService.mortgageModificationCreate(outId, envId, mortgageId,
+                    modificationService.mortgageModificationCreate(outId, modData.envId(), mortgageId,
                             mortgageType, mortgageRef, qty, original, trueCopy, copySign, copy);
                 }
             }
@@ -221,7 +139,7 @@ public class ModificationController {
                     String collStatus = collateral.path("collStatus").asString();
                     String t24CollateralId = collateral.path("t24CollateralId").asString();
 
-                    modificationService.collateralModificationCreate(outId, envId, collateralId,
+                    modificationService.collateralModificationCreate(outId, modData.envId(), collateralId,
                             collateralNo, collateralType, original, qty, amountValuation, amountValuationKhr,
                             issuedDate, collStatus, t24CollateralId);
                 }
@@ -242,105 +160,18 @@ public class ModificationController {
                 return utilities.failure("Modify ID is required");
             }
 
-            String envId = data.path("envId").asString();
-            String receiptSheet = data.path("receiptSheet").asString();
-            String boxId = data.path("boxId").asString();
-            String customerCif = data.path("customerCif").asString();
-            String customerName = data.path("customerName").asString();
-            String receiveDate = data.path("receiveDate").asString();
-            String registerDate = data.path("registerDate").asString();
-            String address = data.path("address").asString();
-            String modifyBy = data.path("modifyBy").asString();
-            String modifyDepartment = data.path("modifyDepartment").asString();
-            String reason = data.path("reason").asString();
-
-            // envelope validation
-            if (utilities.isBlank(envId)) {
-                return utilities.failure("envId is required");
-            }
-            String envValidate = modificationService.modEnvValidate(envId);
-            JsonNode envValidateNode = objectMapper.readTree(envValidate);
-            String envValidateResult = envValidateNode.path("p_result").asString();
-            if (!utilities.isSuccess(envValidateResult)) {
-                return utilities.failure(envValidateResult);
-            }
-            // envelope item validation
+            ModificationData modData = ModificationData.from(data);
             JsonNode mortgages = data.path("mortgages");
-            String mortgageIdJoined = StreamSupport.stream(mortgages.spliterator(), false)
-                    .map(n -> n.path("mortgageId"))
-                    .filter(n -> !n.isMissingNode() && !n.isNull())
-                    .map(n -> n.asString())
-                    .filter(s -> !s.isBlank())
-                    .collect(Collectors.joining(", "));
-
-            if (mortgageIdJoined != null && !mortgageIdJoined.isEmpty()) {
-                String result = modificationService.modItemRemoveable(mortgageIdJoined, "1", envId);
-                JsonNode validateNode = objectMapper.readTree(result);
-                String validateResult = validateNode.path("p_result").asString();
-                if (!utilities.isSuccess(validateResult)) {
-                    return utilities.failure(validateResult);
-                }
-            }
             JsonNode collaterals = data.path("collaterals");
-            String collateralIdJoined = StreamSupport.stream(collaterals.spliterator(), false)
-                    .map(n -> n.path("collateralId"))
-                    .filter(n -> !n.isMissingNode() && !n.isNull())
-                    .map(n -> n.asString())
-                    .filter(s -> !s.isBlank())
-                    .collect(Collectors.joining(", "));
-
-            if (collateralIdJoined != null && !collateralIdJoined.isEmpty()) {
-                String result = modificationService.modItemRemoveable(collateralIdJoined, "2", envId);
-                JsonNode validateNode = objectMapper.readTree(result);
-                String validateResult = validateNode.path("p_result").asString();
-                if (!utilities.isSuccess(validateResult)) {
-                    return utilities.failure(validateResult);
-                }
+            ResponseEntity<?> validationError = validateModification(modData.envId(), mortgages, collaterals, "other scope");
+            if (validationError != null) {
+                return validationError;
             }
 
-            String validateResult = "";
-            // mortgage
-            if (mortgages != null && mortgages.isArray()) {
-                for (JsonNode mortgage : mortgages) {
-                    String mortgageId = mortgage.path("mortgageId").asString();
-                    String mortgageValidate = modificationService.modEnvItemValidate("1", mortgageId);
-                    JsonNode mortgageValidateNode = objectMapper.readTree(mortgageValidate);
-                    String mortgageValidateResult = mortgageValidateNode.path("p_result").asString();
-                    if (!utilities.isSuccess(mortgageValidateResult)) {
-                        if (validateResult == null || validateResult.isEmpty()) {
-                            validateResult = mortgageValidateResult;
-                        } else {
-                            validateResult += ", " + mortgageValidateResult;
-                        }
-                    }
-                }
-            } else {
-                return utilities.failure("Mortgage item not allow null or empty");
-            }
-            // collateral
-            if (collaterals != null && collaterals.isArray()) {
-                for (JsonNode collateral : collaterals) {
-                    String collateralId = collateral.path("collateralId").asString();
-                    String collateralValidate = modificationService.modEnvItemValidate("2", collateralId);
-                    JsonNode collateralValidateNode = objectMapper.readTree(collateralValidate);
-                    String collateralValidateResult = collateralValidateNode.path("p_result").asString();
-                    if (!utilities.isSuccess(collateralValidateResult)) {
-                        if (validateResult == null || validateResult.isEmpty()) {
-                            validateResult = collateralValidateResult;
-                        } else {
-                            validateResult += ", " + collateralValidateResult;
-                        }
-                    }
-                }
-                if (validateResult != null && !validateResult.isEmpty()) {
-                    return utilities.failure(validateResult + " are processing in other scope, unable to modify");
-                }
-            } else {
-                return utilities.failure("Collateral item not allow null or empty");
-            }
-
-            String procedureResult = modificationService.modificationEdit(modifyId, envId, receiptSheet, boxId,
-                    customerCif, customerName, receiveDate, registerDate, address, modifyBy, modifyDepartment, reason);
+            String procedureResult = modificationService.modificationEdit(modifyId, modData.envId(),
+                    modData.receiptSheet(), modData.boxId(), modData.customerCif(), modData.customerName(),
+                    modData.receiveDate(), modData.registerDate(), modData.address(), modData.modifyBy(),
+                    modData.modifyDepartment(), modData.reason());
             JsonNode procedureNode = objectMapper.readTree(procedureResult);
 
             String pResult = procedureNode.path("p_result").asString();
@@ -354,13 +185,13 @@ public class ModificationController {
             // Mortgages list (top-level)
             if (mortgages != null && mortgages.isArray()) {
                 for (JsonNode mortgage : mortgages) {
-                    updateMortgageItem(mortgage, modifyId, envId);
+                    updateMortgageItem(mortgage, modifyId, modData.envId());
                 }
             }
             // Collaterals list (top-level)
             if (collaterals != null && collaterals.isArray()) {
                 for (JsonNode collateral : collaterals) {
-                    updateCollateralItem(collateral, modifyId, envId);
+                    updateCollateralItem(collateral, modifyId, modData.envId());
                 }
             }
 
@@ -741,5 +572,93 @@ public class ModificationController {
                 collateralId, collateralNo, collateralType, original, qty, amountValuation, amountValuationKhr,
                 issuedDate,
                 collateralStatus, t24CollateralId, status);
+    }
+
+    private ResponseEntity<?> validateModification(String envId, JsonNode mortgages, JsonNode collaterals, String scopeName) throws Exception {
+        if (utilities.isBlank(envId)) {
+            return utilities.failure("envId is required");
+        }
+        String envValidate = modificationService.modEnvValidate(envId);
+        JsonNode envValidateNode = objectMapper.readTree(envValidate);
+        String envValidateResult = envValidateNode.path("p_result").asString();
+        if (!utilities.isSuccess(envValidateResult)) {
+            return utilities.failure(envValidateResult);
+        }
+
+        // envelope item validation
+        String mortgageIdJoined = StreamSupport.stream(mortgages.spliterator(), false)
+                .map(n -> n.path("mortgageId"))
+                .filter(n -> !n.isMissingNode() && !n.isNull())
+                .map(n -> n.asString())
+                .filter(s -> !s.isBlank())
+                .collect(Collectors.joining(", "));
+
+        if (mortgageIdJoined != null && !mortgageIdJoined.isEmpty()) {
+            String result = modificationService.modItemRemoveable(mortgageIdJoined, "1", envId);
+            JsonNode validateNode = objectMapper.readTree(result);
+            String validateResult = validateNode.path("p_result").asString();
+            if (!utilities.isSuccess(validateResult)) {
+                return utilities.failure(validateResult);
+            }
+        }
+        String collateralIdJoined = StreamSupport.stream(collaterals.spliterator(), false)
+                .map(n -> n.path("collateralId"))
+                .filter(n -> !n.isMissingNode() && !n.isNull())
+                .map(n -> n.asString())
+                .filter(s -> !s.isBlank())
+                .collect(Collectors.joining(", "));
+
+        if (collateralIdJoined != null && !collateralIdJoined.isEmpty()) {
+            String result = modificationService.modItemRemoveable(collateralIdJoined, "2", envId);
+            JsonNode validateNode = objectMapper.readTree(result);
+            String validateResult = validateNode.path("p_result").asString();
+            if (!utilities.isSuccess(validateResult)) {
+                return utilities.failure(validateResult);
+            }
+        }
+
+        String validateResult = "";
+        // mortgage
+        if (mortgages != null && mortgages.isArray()) {
+            for (JsonNode mortgage : mortgages) {
+                String mortgageId = mortgage.path("mortgageId").asString();
+                String mortgageValidate = modificationService.modEnvItemValidate("1", mortgageId);
+                JsonNode mortgageValidateNode = objectMapper.readTree(mortgageValidate);
+                String mortgageValidateResult = mortgageValidateNode.path("p_result").asString();
+                if (!utilities.isSuccess(mortgageValidateResult)) {
+                    if (validateResult == null || validateResult.isEmpty()) {
+                        validateResult = mortgageValidateResult;
+                    } else {
+                        validateResult += ", " + mortgageValidateResult;
+                    }
+                }
+            }
+        } else {
+            return utilities.failure("Mortgage item not allow null or empty");
+        }
+
+        // collateral
+        if (collaterals != null && collaterals.isArray()) {
+            for (JsonNode collateral : collaterals) {
+                String collateralId = collateral.path("collateralId").asString();
+                String collateralValidate = modificationService.modEnvItemValidate("2", collateralId);
+                JsonNode collateralValidateNode = objectMapper.readTree(collateralValidate);
+                String collateralValidateResult = collateralValidateNode.path("p_result").asString();
+                if (!utilities.isSuccess(collateralValidateResult)) {
+                    if (validateResult == null || validateResult.isEmpty()) {
+                        validateResult = collateralValidateResult;
+                    } else {
+                        validateResult += ", " + collateralValidateResult;
+                    }
+                }
+            }
+            if (validateResult != null && !validateResult.isEmpty()) {
+                return utilities.failure(validateResult + " are processing in " + scopeName + ", unable to modify");
+            }
+        } else {
+            return utilities.failure("Collateral item not allow null or empty");
+        }
+
+        return null;
     }
 }

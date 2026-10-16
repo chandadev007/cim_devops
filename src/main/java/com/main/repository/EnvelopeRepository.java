@@ -7,6 +7,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.SqlOutParameter;
 import org.springframework.jdbc.core.SqlParameter;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -28,6 +29,30 @@ import tools.jackson.databind.ObjectMapper;
 public class EnvelopeRepository {
 
     private static final Logger log = LoggerFactory.getLogger(EnvelopeRepository.class);
+
+    private static final RowMapper<Envelope> ENVELOPE_ROW_MAPPER = (rs, rowNum) -> {
+        Envelope envelope = new Envelope();
+        envelope.setId(rs.getString("ENV_ID"));
+        envelope.setEnvId(rs.getString("ENV_ID"));
+        envelope.setEnvNo(rs.getString("ENV_NO"));
+        envelope.setBranchId(rs.getString("BRANCH_ID"));
+        envelope.setBranchName(rs.getString("BRANCH_NAME"));
+        envelope.setUnitCode(rs.getString("UNIT_ACRONYM"));
+        envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
+        envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
+        envelope.setReceiveDate(rs.getString("RECEIVE_DATE"));
+        envelope.setRegisterDate(rs.getString("REGISTER_DATE"));
+        envelope.setBoxId(rs.getString("BOX_ID"));
+        envelope.setBoxNo(rs.getString("BOX_NO"));
+        envelope.setStatus(rs.getString("STATUS"));
+        envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
+        envelope.setAddress(rs.getString("ADDRESS"));
+        try {
+            envelope.setQrContent(rs.getString("QR_CODE"));
+        } catch (Exception ignored) {
+        }
+        return envelope;
+    };
 
     @Value("${spring.datasource.applicationdb.schema}")
     private String dbSchema;
@@ -517,14 +542,7 @@ public class EnvelopeRepository {
             return objectMapper.writeValueAsString(responseMap);
         } catch (Exception e) {
             log.error("Error executing collateralExistCall: {}", e.getMessage(), e);
-            Map<String, Object> fallback = new HashMap<>();
-            fallback.put("p_result", "exception: " + (e.getMessage() != null ? e.getMessage() : "Database error"));
-            fallback.put("p_output", null);
-            try {
-                return objectMapper.writeValueAsString(fallback);
-            } catch (Exception ex) {
-                return "{\"p_result\":\"exception: Database error\",\"p_output\":null}";
-            }
+            return Utilities.formatProcedureExceptionWithKey(e, "p_output");
         }
     }
 
@@ -556,27 +574,7 @@ public class EnvelopeRepository {
                 "FROM CIM_ENVELOPE T \r\n" + //
                 "WHERE T.ENV_ID = ?";
 
-        return jdbcTemplate.queryForObject(sql, (rs, rowNum) -> {
-            Envelope envelope = new Envelope();
-
-            envelope.setId(rs.getString("ENV_ID"));
-            envelope.setEnvNo(rs.getString("ENV_NO"));
-            envelope.setBranchId(rs.getString("BRANCH_ID"));
-            envelope.setBranchName(rs.getString("BRANCH_NAME"));
-            envelope.setUnitCode(rs.getString("UNIT_ACRONYM"));
-            envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
-            envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
-            envelope.setReceiveDate(rs.getString("RECEIVE_DATE"));
-            envelope.setRegisterDate(rs.getString("REGISTER_DATE"));
-            envelope.setBoxId(rs.getString("BOX_ID"));
-            envelope.setBoxNo(rs.getString("BOX_NO"));
-            envelope.setStatus(rs.getString("STATUS"));
-            envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
-            envelope.setAddress(rs.getString("ADDRESS"));
-            envelope.setQrContent(rs.getString("QR_CODE"));
-
-            return envelope;
-        }, envId);
+        return jdbcTemplate.queryForObject(sql, ENVELOPE_ROW_MAPPER, envId);
     }
 
     public List<Envelope> getEnvelopeByEnvNo(String envNo) {
@@ -587,31 +585,11 @@ public class EnvelopeRepository {
                 "       T.BOX_ID, T.RECEIPT_SHEET,\r\n" + //
                 "       (SELECT BRANCH_NAME FROM CIM_BRANCH WHERE BRANCH_ID = T.BRANCH_ID) AS BRANCH_NAME, \r\n" + //
                 "       (SELECT BOX_NO FROM CIM_BOX WHERE BOX_ID = T.BOX_ID) AS BOX_NO, \r\n" + //
-                "       T.STATUS\r\n" + //
+                "       T.STATUS, T.QR_CODE\r\n" + //
                 "FROM CIM_ENVELOPE T \r\n" + //
                 "WHERE T.STATUS in (10) AND T.ENV_NO = ?";
 
-        return jdbcTemplate.query(sql, (rs, rowNum) -> {
-            Envelope envelope = new Envelope();
-
-            envelope.setId(rs.getString("ENV_ID"));
-            envelope.setEnvId(rs.getString("ENV_ID"));
-            envelope.setEnvNo(rs.getString("ENV_NO"));
-            envelope.setBranchId(rs.getString("BRANCH_ID"));
-            envelope.setBranchName(rs.getString("BRANCH_NAME"));
-            envelope.setUnitCode(rs.getString("UNIT_ACRONYM"));
-            envelope.setCustomerCif(rs.getString("CUSTOMER_CIF"));
-            envelope.setCustomerName(rs.getString("CUSTOMER_NAME"));
-            envelope.setReceiveDate(rs.getString("RECEIVE_DATE"));
-            envelope.setRegisterDate(rs.getString("REGISTER_DATE"));
-            envelope.setBoxId(rs.getString("BOX_ID"));
-            envelope.setBoxNo(rs.getString("BOX_NO"));
-            envelope.setStatus(rs.getString("STATUS"));
-            envelope.setReceiptSheet(rs.getString("RECEIPT_SHEET"));
-            envelope.setAddress(rs.getString("ADDRESS"));
-
-            return envelope;
-        }, envNo);
+        return jdbcTemplate.query(sql, ENVELOPE_ROW_MAPPER, envNo);
     }
 
     public List<Mortgage> getMortgagesByEnvId(String envId) {

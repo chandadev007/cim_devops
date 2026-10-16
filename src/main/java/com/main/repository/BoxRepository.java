@@ -8,6 +8,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.SqlOutParameter;
 import org.springframework.jdbc.core.SqlParameter;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -29,6 +30,21 @@ import tools.jackson.databind.ObjectMapper;
 public class BoxRepository {
 
     private static final Logger log = LoggerFactory.getLogger(BoxRepository.class);
+
+    private static final RowMapper<Box> BOX_ROW_MAPPER = (rs, rowNum) -> {
+        Box box = new Box();
+        box.setBoxId(rs.getString("BOX_ID"));
+        box.setBoxNo(rs.getString("BOX_NO"));
+        box.setBranchId(rs.getString("BRANCH_ID"));
+        box.setBranchName(rs.getString("BRANCH_NAME"));
+        box.setVault(rs.getString("VAULT"));
+        box.setNoted(rs.getString("NOTED"));
+        box.setStatus(rs.getString("STATUS"));
+        box.setQrContent(rs.getString("QR_CODE"));
+        box.setCapacity(rs.getString("CAPACITY"));
+        box.setStored(rs.getString("STORED_ENVELOPE"));
+        return box;
+    };
 
     @Value("${spring.datasource.applicationdb.schema}")
     private String dbSchema;
@@ -180,22 +196,7 @@ public class BoxRepository {
                 "FROM CIM_BOX T \r\n" + //
                 "WHERE T.BOX_ID = ?";
 
-        return jdbcTemplate.queryForObject(sql, (rs, rowNum) -> {
-            Box box = new Box();
-
-            box.setBoxId(rs.getString("BOX_ID"));
-            box.setBoxNo(rs.getString("BOX_NO"));
-            box.setBranchId(rs.getString("BRANCH_ID"));
-            box.setBranchName(rs.getString("BRANCH_NAME"));
-            box.setVault(rs.getString("VAULT"));
-            box.setNoted(rs.getString("NOTED"));
-            box.setStatus(rs.getString("STATUS"));
-            box.setQrContent(rs.getString("QR_CODE"));
-            box.setCapacity(rs.getString("CAPACITY"));
-            box.setStored(rs.getString("STORED_ENVELOPE"));
-
-            return box;
-        }, boxId);
+        return jdbcTemplate.queryForObject(sql, BOX_ROW_MAPPER, boxId);
     }
 
     public List<Box> getListBoxPage(int page, int size, String search, String status, String roleName,
@@ -216,22 +217,7 @@ public class BoxRepository {
                 "ORDER BY T.BOX_ID DESC\r\n" + //
                 "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
 
-        return jdbcTemplate.query(sql, (rs, rowNum) -> {
-            Box box = new Box();
-
-            box.setBoxId(rs.getString("BOX_ID"));
-            box.setBoxNo(rs.getString("BOX_NO"));
-            box.setBranchId(rs.getString("BRANCH_ID"));
-            box.setBranchName(rs.getString("BRANCH_NAME"));
-            box.setVault(rs.getString("VAULT"));
-            box.setNoted(rs.getString("NOTED"));
-            box.setStatus(rs.getString("STATUS"));
-            box.setQrContent(rs.getString("QR_CODE"));
-            box.setCapacity(rs.getString("CAPACITY"));
-            box.setStored(rs.getString("STORED_ENVELOPE"));
-
-            return box;
-        }, search, search, search, status, status, roleName, roleName, branchId, offSet, size);
+        return jdbcTemplate.query(sql, BOX_ROW_MAPPER, search, search, search, status, status, roleName, roleName, branchId, offSet, size);
     }
 
     public int getListBoxPageCount(String search, String status, String roleName,

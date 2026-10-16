@@ -12,6 +12,8 @@ import com.main.service.BorrowService;
 import com.main.service.EnvelopeService;
 import com.main.service.ModificationService;
 import com.main.utils.Utilities;
+import com.main.utils.EnvelopeValidationHelper;
+import static com.main.constant.WorkflowConstants.*;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -19,19 +21,27 @@ public class BorrowController {
 
     private static final Logger log = LoggerFactory.getLogger(BorrowController.class);
 
-    // Workflow stage codes
-    private static final String STAGE_ICD = "1.1";
-    private static final String STAGE_CMD_INPUTTER = "2.1";
-    private static final String STAGE_CMD_AUTHORIZER = "3.1";
-    private static final String STAGE_CSD_INPUTTER = "4.1";
-    private static final String STAGE_CSD_AUTHORIZER = "5.1";
+    private record BorrowHeaderParams(String department, String borrowType, String borrowName,
+            String borrowerCif, String purpose, String exReturnDate, ResponseEntity<?> error) {
+        static BorrowHeaderParams from(JsonNode data, String unitCode, String userId, String userName, Utilities utilities) {
+            String dept = data.path("department").asString();
+            String bName = data.path("borrowerName").asString();
+            String bCif = data.path("borrowerCif").asString();
+            String resolvedDept = (dept == null || dept.isEmpty()) ? unitCode : dept;
+            String resolvedName = (bName == null || bName.isEmpty()) ? userName : bName;
+            String resolvedCif = (bCif == null || bCif.isEmpty()) ? userId : bCif;
+            String bType = data.path("borrowType").asString();
+            String purp = data.path("purpose").asString();
+            String exDate = data.path("exReturnDate").asString();
 
-    // Audit log actions
-    private static final String ACTION_CREATE = "CREATE";
-    private static final String ACTION_EDIT = "EDIT/UPDATE";
-    private static final String ACTION_APPROVE = "CHECK/APPROVE";
-    private static final String ACTION_REJECT = "REJECT";
-    private static final String ACTION_RETURN = "RETURN";
+            ResponseEntity<?> err = null;
+            if (utilities.isBlank(resolvedName) || utilities.isBlank(resolvedCif) || utilities.isBlank(purp)
+                    || utilities.isBlank(exDate) || utilities.isBlank(resolvedDept)) {
+                err = utilities.failure("Borrow Name, Borrower CIF, Department, Purpose and Ex Return Date is required");
+            }
+            return new BorrowHeaderParams(resolvedDept, bType, resolvedName, resolvedCif, purp, exDate, err);
+        }
+    }
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Utilities utilities;
@@ -52,102 +62,22 @@ public class BorrowController {
         try {
             String unit = data.has("unit") && !data.path("unit").asString().isEmpty() ? data.path("unit").asString()
                     : unitCode;
-            String department = data.path("department").asString();
-            String borrowType = data.path("borrowType").asString();
-            String borrowName = data.path("borrowerName").asString();
-            String borrowerCif = data.path("borrowerCif").asString();
-            String purpose = data.path("purpose").asString();
-            String exReturnDate = data.path("exReturnDate").asString();
-
-            department = (department == null || department.isEmpty()) ? unitCode : department;
-            borrowName = (borrowName == null || borrowName.isEmpty()) ? userName : borrowName;
-            borrowerCif = (borrowerCif == null || borrowerCif.isEmpty()) ? userId : borrowerCif;
-            // validation
-            if (utilities.isBlank(borrowName) || utilities.isBlank(borrowerCif) || utilities.isBlank(purpose)
-                    || utilities.isBlank(exReturnDate) || utilities.isBlank(department)) {
-                return utilities
-                        .failure("Borrow Name, Borrower CIF, Department, Purpose and Ex Return Date is required");
+            BorrowHeaderParams params = BorrowHeaderParams.from(data, unitCode, userId, userName, utilities);
+            if (params.error() != null) {
+                return params.error();
             }
 
-            // validateion
-            String envValidate = "";
-            String envItemValidate = "";
             JsonNode envelopes = data.path("envelopes");
-            if (envelopes != null && envelopes.isArray()) {
-                for (JsonNode envelope : envelopes) {
-                    String subMessage = "";
-
-                    String envId = envelope.path("envId").asString();
-                    String procedureResult = borrowService.borrowEnvValidate(envId, "");
-                    JsonNode procedureNode = objectMapper.readTree(procedureResult);
-                    String pResult = procedureNode.path("p_result").asString();
-
-                    if (utilities.isSuccess(pResult)) {
-                        JsonNode mortgages = envelope.path("mortgages");
-                        JsonNode collaterals = envelope.path("collaterals");
-
-                        if (mortgages != null && mortgages.isArray()) {
-                            for (JsonNode mortgage : mortgages) {
-                                String mortgageId = mortgage.path("mortgageId").asString();
-                                String mortgageValidate = modificationService.modEnvItemValidate("1", mortgageId);
-                                JsonNode mortgageValidateNode = objectMapper.readTree(mortgageValidate);
-                                String mortgageValidateResult = mortgageValidateNode.path("p_result").asString();
-                                if (!utilities.isSuccess(mortgageValidateResult)) {
-                                    if (utilities.isBlank(subMessage)) {
-                                        subMessage = mortgageValidateResult;
-                                    } else {
-                                        subMessage += ", " + mortgageValidateResult;
-                                    }
-                                }
-                            }
-                        }
-                        if (collaterals != null && collaterals.isArray()) {
-                            for (JsonNode collateral : collaterals) {
-                                String collateralId = collateral.path("collateralId").asString();
-                                String collateralValidate = modificationService.modEnvItemValidate("2", collateralId);
-                                JsonNode collateralValidateNode = objectMapper.readTree(collateralValidate);
-                                String collateralValidateResult = collateralValidateNode.path("p_result").asString();
-                                if (!utilities.isSuccess(collateralValidateResult)) {
-                                    if (utilities.isBlank(subMessage)) {
-                                        subMessage = collateralValidateResult;
-                                    } else {
-                                        subMessage += ", " + collateralValidateResult;
-                                    }
-                                }
-                            }
-                        } else {
-                            return utilities.failure("Collateral item not allow null or empty");
-                        }
-
-                        if (!utilities.isBlank(subMessage)) {
-                            if (utilities.isBlank(envItemValidate)) {
-                                envItemValidate = subMessage;
-                            } else {
-                                envItemValidate += "; " + subMessage;
-                            }
-                        }
-                    } else {
-                        if (utilities.isBlank(envValidate)) {
-                            envValidate = pResult;
-                        } else {
-                            envValidate += ", " + pResult;
-                        }
-                    }
-                }
-            } else {
-                return utilities.failure("Envelope have at least one item for borrow.");
-            }
-
-            // if validation is failed, return failure
-            if (!utilities.isBlank(envValidate)) {
-                return utilities.failure(envValidate + " are processing in other modules");
-            } else if (!utilities.isBlank(envItemValidate)) {
-                return utilities.failure(envItemValidate + " are already borrowed or released");
+            ResponseEntity<?> validationError = EnvelopeValidationHelper.validateEnvelopes(
+                    envelopes, "", "Envelope have at least one item for borrow.",
+                    borrowService, modificationService, utilities, objectMapper);
+            if (validationError != null) {
+                return validationError;
             }
 
             // init borrow to db
-            String procedureResult = borrowService.borrowCreate(branchId, unit, department, borrowType, borrowName,
-                    borrowerCif, purpose, exReturnDate);
+            String procedureResult = borrowService.borrowCreate(branchId, unit, params.department(), params.borrowType(),
+                    params.borrowName(), params.borrowerCif(), params.purpose(), params.exReturnDate());
             JsonNode procedureNode = objectMapper.readTree(procedureResult);
             String pResult = procedureNode.path("p_result").asString();
             String outId = procedureNode.path("out_id").asString();
@@ -205,15 +135,7 @@ public class BorrowController {
                 String envId = (String) envelope.get("envId");
                 Envelope envelopeDetail = envelopeService.getEnvelopeById(envId);
 
-                envelope.put("customerCif", envelopeDetail.getCustomerCif());
-                envelope.put("customerName", envelopeDetail.getCustomerName());
-                envelope.put("receiveDate", envelopeDetail.getReceiveDate());
-                envelope.put("registerDate", envelopeDetail.getRegisterDate());
-                envelope.put("boxId", envelopeDetail.getBoxId());
-                envelope.put("boxNo", envelopeDetail.getBoxNo());
-                envelope.put("status", envelopeDetail.getStatus());
-                envelope.put("receiptSheet", envelopeDetail.getReceiptSheet());
-                envelope.put("address", envelopeDetail.getAddress());
+                Utilities.populateEnvelopeDetails(envelope, envelopeDetail);
 
                 List<Map<String, Object>> collaterals = borrowService.getCollateralDocByBorrowId(borrowId, envId);
                 List<Map<String, Object>> mortgages = borrowService.getMortgageDocByBorrowId(borrowId, envId);
@@ -483,101 +405,22 @@ public class BorrowController {
             if (utilities.isBlank(borrowId)) {
                 return utilities.failure("Borrow id is required.");
             }
-            String department = data.path("department").asString();
-            String borrowType = data.path("borrowType").asString();
-            String borrowName = data.path("borrowerName").asString();
-            String borrowerCif = data.path("borrowerCif").asString();
-            String purpose = data.path("purpose").asString();
-            String exReturnDate = data.path("exReturnDate").asString();
-
-            department = (department == null || department.isEmpty()) ? unitCode : department;
-            borrowName = (borrowName == null || borrowName.isEmpty()) ? userName : borrowName;
-            borrowerCif = (borrowerCif == null || borrowerCif.isEmpty()) ? userId : borrowerCif;
-            // validation
-            if (utilities.isBlank(borrowName) || utilities.isBlank(borrowerCif) || utilities.isBlank(purpose)
-                    || utilities.isBlank(exReturnDate) || utilities.isBlank(department)) {
-                return utilities
-                        .failure("Borrow Name, Borrower CIF, Department, Purpose and Ex Return Date is required");
+            BorrowHeaderParams params = BorrowHeaderParams.from(data, unitCode, userId, userName, utilities);
+            if (params.error() != null) {
+                return params.error();
             }
 
-            String envValidate = "";
-            String envItemValidate = "";
             JsonNode envelopes = data.path("envelopes");
-            if (envelopes != null && envelopes.isArray()) {
-                for (JsonNode envelope : envelopes) {
-                    String subMessage = "";
-
-                    String envId = envelope.path("envId").asString();
-                    String procedureResult = borrowService.borrowEnvValidate(envId, borrowId);
-                    JsonNode procedureNode = objectMapper.readTree(procedureResult);
-                    String pResult = procedureNode.path("p_result").asString();
-
-                    if (utilities.isSuccess(pResult)) {
-                        JsonNode mortgages = envelope.path("mortgages");
-                        JsonNode collaterals = envelope.path("collaterals");
-
-                        if (mortgages != null && mortgages.isArray()) {
-                            for (JsonNode mortgage : mortgages) {
-                                String mortgageId = mortgage.path("mortgageId").asString();
-                                String mortgageValidate = modificationService.modEnvItemValidate("1", mortgageId);
-                                JsonNode mortgageValidateNode = objectMapper.readTree(mortgageValidate);
-                                String mortgageValidateResult = mortgageValidateNode.path("p_result").asString();
-                                if (!utilities.isSuccess(mortgageValidateResult)) {
-                                    if (utilities.isBlank(subMessage)) {
-                                        subMessage = mortgageValidateResult;
-                                    } else {
-                                        subMessage += ", " + mortgageValidateResult;
-                                    }
-                                }
-                            }
-                        }
-                        if (collaterals != null && collaterals.isArray()) {
-                            for (JsonNode collateral : collaterals) {
-                                String collateralId = collateral.path("collateralId").asString();
-                                String collateralValidate = modificationService.modEnvItemValidate("2", collateralId);
-                                JsonNode collateralValidateNode = objectMapper.readTree(collateralValidate);
-                                String collateralValidateResult = collateralValidateNode.path("p_result").asString();
-                                if (!utilities.isSuccess(collateralValidateResult)) {
-                                    if (utilities.isBlank(subMessage)) {
-                                        subMessage = collateralValidateResult;
-                                    } else {
-                                        subMessage += ", " + collateralValidateResult;
-                                    }
-                                }
-                            }
-                        } else {
-                            return utilities.failure("Collateral item not allow null or empty");
-                        }
-
-                        if (!utilities.isBlank(subMessage)) {
-                            if (utilities.isBlank(envItemValidate)) {
-                                envItemValidate = subMessage;
-                            } else {
-                                envItemValidate += "; " + subMessage;
-                            }
-                        }
-                    } else {
-                        if (utilities.isBlank(envValidate)) {
-                            envValidate = pResult;
-                        } else {
-                            envValidate += ", " + pResult;
-                        }
-                    }
-                }
-            } else {
-                return utilities.failure("Envelope have at least one item for borrow.");
-            }
-
-            // if validation is failed, return failure
-            if (!utilities.isBlank(envValidate)) {
-                return utilities.failure(envValidate + " are processing in other modules");
-            } else if (!utilities.isBlank(envItemValidate)) {
-                return utilities.failure(envItemValidate + " are already borrowed or released");
+            ResponseEntity<?> validationError = EnvelopeValidationHelper.validateEnvelopes(
+                    envelopes, borrowId, "Envelope have at least one item for borrow.",
+                    borrowService, modificationService, utilities, objectMapper);
+            if (validationError != null) {
+                return validationError;
             }
 
             // edit borrow to db
-            String result = borrowService.borrowEdit(borrowId, branchId, unitCode, department, borrowType, borrowName,
-                    borrowerCif, purpose, exReturnDate);
+            String result = borrowService.borrowEdit(borrowId, branchId, unitCode, params.department(), params.borrowType(),
+                    params.borrowName(), params.borrowerCif(), params.purpose(), params.exReturnDate());
             JsonNode resultNode = objectMapper.readTree(result);
             String pResult = resultNode.path("p_result").asString();
             if (!utilities.isSuccess(pResult)) {

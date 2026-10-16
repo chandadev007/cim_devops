@@ -13,6 +13,8 @@ import com.main.service.EnvelopeService;
 import com.main.service.ModificationService;
 import com.main.service.ReleaseService;
 import com.main.utils.Utilities;
+import com.main.utils.EnvelopeValidationHelper;
+import static com.main.constant.WorkflowConstants.*;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -20,19 +22,6 @@ import tools.jackson.databind.ObjectMapper;
 public class ReleaseController {
 
     private static final Logger log = LoggerFactory.getLogger(ReleaseController.class);
-
-    // Workflow stage codes
-    private static final String STAGE_ICD = "1.1";
-    private static final String STAGE_CMD_INPUTTER = "2.1";
-    private static final String STAGE_CMD_AUTHORIZER = "3.1";
-    private static final String STAGE_CSD_INPUTTER = "4.1";
-    private static final String STAGE_CSD_AUTHORIZER = "5.1";
-
-    // Audit log actions
-    private static final String ACTION_CREATE = "CREATE";
-    private static final String ACTION_EDIT = "EDIT/UPDATE";
-    private static final String ACTION_APPROVE = "CHECK/APPROVE";
-    private static final String ACTION_REJECT = "REJECT";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Utilities utilities;
@@ -50,6 +39,15 @@ public class ReleaseController {
         this.modificationService = modificationService;
     }
 
+    private ResponseEntity<?> validateReleaseHeader(String reason, String releaseDate, String customerCif,
+            String releaseType) {
+        if (utilities.isBlank(reason) || utilities.isBlank(releaseDate) || utilities.isBlank(customerCif)
+                || utilities.isBlank(releaseType)) {
+            return utilities.failure("Reason, Release Date, Customer CIF and Release Type is required");
+        }
+        return null;
+    }
+
     // cim_501: Release Create
     public ResponseEntity<?> cim_501(JsonNode data, String branchId, String unitCode, String userId, String userName) {
         try {
@@ -58,84 +56,18 @@ public class ReleaseController {
             String customerCif = data.path("customerCif").asString();
             String releaseType = data.path("releaseType").asString();
 
-            // validateion
-            if (utilities.isBlank(reason) || utilities.isBlank(releaseDate) || utilities.isBlank(customerCif)
-                    || utilities.isBlank(releaseType)) {
-                return utilities.failure("Reason, Release Date, Customer CIF and Release Type is required");
+            // validation
+            ResponseEntity<?> headerError = validateReleaseHeader(reason, releaseDate, customerCif, releaseType);
+            if (headerError != null) {
+                return headerError;
             }
 
-            String envValidate = "";
-            String envItemValidate = "";
             JsonNode envelopes = data.path("envelopes");
-            if (envelopes != null && envelopes.isArray()) {
-                for (JsonNode envelope : envelopes) {
-                    String subMessage = "";
-
-                    String envId = envelope.path("envId").asString();
-                    String procedureResult = borrowService.borrowEnvValidate(envId, "");
-                    JsonNode procedureNode = objectMapper.readTree(procedureResult);
-                    String pResult = procedureNode.path("p_result").asString();
-
-                    if (utilities.isSuccess(pResult)) {
-                        JsonNode mortgages = envelope.path("mortgages");
-                        JsonNode collaterals = envelope.path("collaterals");
-
-                        if (mortgages != null && mortgages.isArray()) {
-                            for (JsonNode mortgage : mortgages) {
-                                String mortgageId = mortgage.path("mortgageId").asString();
-                                String mortgageValidate = modificationService.modEnvItemValidate("1", mortgageId);
-                                JsonNode mortgageValidateNode = objectMapper.readTree(mortgageValidate);
-                                String mortgageValidateResult = mortgageValidateNode.path("p_result").asString();
-                                if (!utilities.isSuccess(mortgageValidateResult)) {
-                                    if (utilities.isBlank(subMessage)) {
-                                        subMessage = mortgageValidateResult;
-                                    } else {
-                                        subMessage += ", " + mortgageValidateResult;
-                                    }
-                                }
-                            }
-                        }
-                        if (collaterals != null && collaterals.isArray()) {
-                            for (JsonNode collateral : collaterals) {
-                                String collateralId = collateral.path("collateralId").asString();
-                                String collateralValidate = modificationService.modEnvItemValidate("2", collateralId);
-                                JsonNode collateralValidateNode = objectMapper.readTree(collateralValidate);
-                                String collateralValidateResult = collateralValidateNode.path("p_result").asString();
-                                if (!utilities.isSuccess(collateralValidateResult)) {
-                                    if (utilities.isBlank(subMessage)) {
-                                        subMessage = collateralValidateResult;
-                                    } else {
-                                        subMessage += ", " + collateralValidateResult;
-                                    }
-                                }
-                            }
-                        } else {
-                            return utilities.failure("Colleral item not allow null or empty");
-                        }
-
-                        if (!utilities.isBlank(subMessage)) {
-                            if (utilities.isBlank(envItemValidate)) {
-                                envItemValidate = subMessage;
-                            } else {
-                                envItemValidate += "; " + subMessage;
-                            }
-                        }
-                    } else {
-                        if (utilities.isBlank(envValidate)) {
-                            envValidate = pResult;
-                        } else {
-                            envValidate += ", " + pResult;
-                        }
-                    }
-                }
-            } else {
-                return utilities.failure("Envelope have at least one item for release.");
-            }
-            // if validation is failed, return failure
-            if (!utilities.isBlank(envValidate)) {
-                return utilities.failure(envValidate + " are processing in other modules");
-            } else if (!utilities.isBlank(envItemValidate)) {
-                return utilities.failure(envItemValidate + " are already borrowed or released");
+            ResponseEntity<?> validationError = EnvelopeValidationHelper.validateEnvelopes(
+                    envelopes, "", "Envelope have at least one item for release.",
+                    borrowService, modificationService, utilities, objectMapper);
+            if (validationError != null) {
+                return validationError;
             }
 
             // init release item to DB
@@ -200,15 +132,7 @@ public class ReleaseController {
                 String envId = (String) envelope.get("envId");
                 Envelope envelopeDetail = envelopeService.getEnvelopeById(envId);
 
-                envelope.put("customerCif", envelopeDetail.getCustomerCif());
-                envelope.put("customerName", envelopeDetail.getCustomerName());
-                envelope.put("receiveDate", envelopeDetail.getReceiveDate());
-                envelope.put("registerDate", envelopeDetail.getRegisterDate());
-                envelope.put("boxId", envelopeDetail.getBoxId());
-                envelope.put("boxNo", envelopeDetail.getBoxNo());
-                envelope.put("status", envelopeDetail.getStatus());
-                envelope.put("receiptSheet", envelopeDetail.getReceiptSheet());
-                envelope.put("address", envelopeDetail.getAddress());
+                Utilities.populateEnvelopeDetails(envelope, envelopeDetail);
 
                 List<Map<String, Object>> collaterals = releaseService.getCollateralDocsByReleaseId(releaseId, envId);
                 List<Map<String, Object>> mortgages = releaseService.getMortgageDocsByReleaseId(releaseId, envId);
@@ -243,84 +167,18 @@ public class ReleaseController {
             String customerCif = data.path("customerCif").asString();
             String releaseType = data.path("releaseType").asString();
 
-            // validateion
-            if (utilities.isBlank(reason) || utilities.isBlank(releaseDate) || utilities.isBlank(customerCif)
-                    || utilities.isBlank(releaseType)) {
-                return utilities.failure("Reason, Release Date, Customer CIF and Release Type is required");
+            // validation
+            ResponseEntity<?> headerError = validateReleaseHeader(reason, releaseDate, customerCif, releaseType);
+            if (headerError != null) {
+                return headerError;
             }
 
-            String envValidate = "";
-            String envItemValidate = "";
             JsonNode envelopes = data.path("envelopes");
-            if (envelopes != null && envelopes.isArray()) {
-                for (JsonNode envelope : envelopes) {
-                    String subMessage = "";
-
-                    String envId = envelope.path("envId").asString();
-                    String procedureResult = borrowService.borrowEnvValidate(envId, releaseId);
-                    JsonNode procedureNode = objectMapper.readTree(procedureResult);
-                    String pResult = procedureNode.path("p_result").asString();
-
-                    if (utilities.isSuccess(pResult)) {
-                        JsonNode mortgages = envelope.path("mortgages");
-                        JsonNode collaterals = envelope.path("collaterals");
-
-                        if (mortgages != null && mortgages.isArray()) {
-                            for (JsonNode mortgage : mortgages) {
-                                String mortgageId = mortgage.path("mortgageId").asString();
-                                String mortgageValidate = modificationService.modEnvItemValidate("1", mortgageId);
-                                JsonNode mortgageValidateNode = objectMapper.readTree(mortgageValidate);
-                                String mortgageValidateResult = mortgageValidateNode.path("p_result").asString();
-                                if (!utilities.isSuccess(mortgageValidateResult)) {
-                                    if (utilities.isBlank(subMessage)) {
-                                        subMessage = mortgageValidateResult;
-                                    } else {
-                                        subMessage += ", " + mortgageValidateResult;
-                                    }
-                                }
-                            }
-                        }
-                        if (collaterals != null && collaterals.isArray()) {
-                            for (JsonNode collateral : collaterals) {
-                                String collateralId = collateral.path("collateralId").asString();
-                                String collateralValidate = modificationService.modEnvItemValidate("2", collateralId);
-                                JsonNode collateralValidateNode = objectMapper.readTree(collateralValidate);
-                                String collateralValidateResult = collateralValidateNode.path("p_result").asString();
-                                if (!utilities.isSuccess(collateralValidateResult)) {
-                                    if (utilities.isBlank(subMessage)) {
-                                        subMessage = collateralValidateResult;
-                                    } else {
-                                        subMessage += ", " + collateralValidateResult;
-                                    }
-                                }
-                            }
-                        } else {
-                            return utilities.failure("Collateral item not allow null or empty");
-                        }
-
-                        if (!utilities.isBlank(subMessage)) {
-                            if (utilities.isBlank(envItemValidate)) {
-                                envItemValidate = subMessage;
-                            } else {
-                                envItemValidate += "; " + subMessage;
-                            }
-                        }
-                    } else {
-                        if (utilities.isBlank(envValidate)) {
-                            envValidate = pResult;
-                        } else {
-                            envValidate += ", " + pResult;
-                        }
-                    }
-                }
-            } else {
-                return utilities.failure("Envelope have at least one item for release.");
-            }
-            // if validation is failed, return failure
-            if (!utilities.isBlank(envValidate)) {
-                return utilities.failure(envValidate + " are processing in other modules");
-            } else if (!utilities.isBlank(envItemValidate)) {
-                return utilities.failure(envItemValidate + " are already borrowed or released");
+            ResponseEntity<?> validationError = EnvelopeValidationHelper.validateEnvelopes(
+                    envelopes, releaseId, "Envelope have at least one item for release.",
+                    borrowService, modificationService, utilities, objectMapper);
+            if (validationError != null) {
+                return validationError;
             }
 
             // edit release to DB

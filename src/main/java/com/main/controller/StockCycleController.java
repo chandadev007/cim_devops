@@ -41,39 +41,11 @@ public class StockCycleController {
             if (utilities.isBlank(startDate) || utilities.isBlank(endDate)) {
                 return utilities.failure("Start Date and End Date is required");
             }
-            String message = "";
             JsonNode boxes = data.path("boxes");
             if (boxes != null && boxes.isArray()) {
-                for (JsonNode box : boxes) {
-                    String boxId = box.path("boxId").asString();
-
-                    String result = stockCycleService.cycleBoxValidate(boxId);
-                    JsonNode resultNode = objectMapper.readTree(result);
-                    String pResult = resultNode.path("p_result").asString();
-                    if (!utilities.isSuccess(pResult)) {
-                        if (utilities.isBlank(message)) {
-                            message = pResult;
-                        } else {
-                            message += ", " + pResult;
-                        }
-                    }
-                }
-                if (!utilities.isBlank(message)) {
-                    return utilities.failure(message + " no have envelope item");
-                }
-
-                for (JsonNode box : boxes) {
-                    String boxId = box.path("boxId").asString();
-
-                    String result = stockCycleService.cycleItemValidate(boxId);
-                    JsonNode resultNode = objectMapper.readTree(result);
-                    String pResult = resultNode.path("p_result").asString();
-                    String pOutMessage = resultNode.path("p_out_message").asString();
-                    if (!utilities.isSuccess(pResult)) {
-                        return utilities.failure("The process failed to execute: " + pResult);
-                    } else if (pOutMessage != null && !pOutMessage.isEmpty()) {
-                        return utilities.failure(pOutMessage + " are released");
-                    }
+                ResponseEntity<?> boxValidation = validateCycleBoxes(boxes);
+                if (boxValidation != null) {
+                    return boxValidation;
                 }
             } else {
                 return utilities.failure("Boxes are required");
@@ -148,36 +120,9 @@ public class StockCycleController {
                     return utilities.failure("Unavle to remove, Evelope in " + message + " scaned already");
                 }
 
-                for (JsonNode box : boxes) {
-                    String boxId = box.path("boxId").asString();
-
-                    String result = stockCycleService.cycleBoxValidate(boxId);
-                    JsonNode resultNode = objectMapper.readTree(result);
-                    String pResult = resultNode.path("p_result").asString();
-                    if (!utilities.isSuccess(pResult)) {
-                        if (utilities.isBlank(message)) {
-                            message = pResult;
-                        } else {
-                            message += ", " + pResult;
-                        }
-                    }
-                }
-                if (!utilities.isBlank(message)) {
-                    return utilities.failure(message + " no have envelope items");
-                }
-
-                for (JsonNode box : boxes) {
-                    String boxId = box.path("boxId").asString();
-                    String result = stockCycleService.cycleItemValidate(boxId);
-                    JsonNode resultNode = objectMapper.readTree(result);
-                    String pResult = resultNode.path("p_result").asString();
-                    String pOutMessage = resultNode.path("p_out_message").asString();
-
-                    if (!utilities.isSuccess(pResult)) {
-                        return utilities.failure("The process failed to execute: " + pResult);
-                    } else if (pOutMessage != null && !pOutMessage.isEmpty()) {
-                        return utilities.failure(pOutMessage + " are released");
-                    }
+                ResponseEntity<?> boxValidation = validateCycleBoxes(boxes);
+                if (boxValidation != null) {
+                    return boxValidation;
                 }
             }
 
@@ -352,5 +297,41 @@ public class StockCycleController {
             logger.error("Error processing cim_307 (list envelop by box id)", e);
             return utilities.internalError();
         }
+    }
+
+    private ResponseEntity<?> validateCycleBoxes(JsonNode boxes) throws Exception {
+        String message = "";
+        for (JsonNode box : boxes) {
+            String boxId = box.path("boxId").asString();
+
+            String result = stockCycleService.cycleBoxValidate(boxId);
+            JsonNode resultNode = objectMapper.readTree(result);
+            String pResult = resultNode.path("p_result").asString();
+            if (!utilities.isSuccess(pResult)) {
+                if (utilities.isBlank(message)) {
+                    message = pResult;
+                } else {
+                    message += ", " + pResult;
+                }
+            }
+        }
+        if (!utilities.isBlank(message)) {
+            return utilities.failure(message + " no have envelope item");
+        }
+
+        for (JsonNode box : boxes) {
+            String boxId = box.path("boxId").asString();
+
+            String result = stockCycleService.cycleItemValidate(boxId);
+            JsonNode resultNode = objectMapper.readTree(result);
+            String pResult = resultNode.path("p_result").asString();
+            String pOutMessage = resultNode.path("p_out_message").asString();
+            if (!utilities.isSuccess(pResult)) {
+                return utilities.failure("The process failed to execute: " + pResult);
+            } else if (pOutMessage != null && !pOutMessage.isEmpty()) {
+                return utilities.failure(pOutMessage + " are released");
+            }
+        }
+        return null;
     }
 }
