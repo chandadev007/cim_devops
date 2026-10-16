@@ -86,3 +86,27 @@ jobs:
 
       - name: Push to main
         run: git push origin main
+
+  # -----------------------------------------------------------
+  # Job 3: Deploy main to Docker (runs on YOUR PC via self-hosted runner)
+  # -----------------------------------------------------------
+  deploy:
+    name: Deploy to Docker
+    needs: auto-merge
+    if: needs.auto-merge.result == 'success'
+    runs-on: self-hosted
+    steps:
+      - name: Checkout main branch (merged code)
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Build and start containers
+        shell: pwsh
+        run: |
+          docker compose up -d --build
+          docker image prune -f
+
+      - name: Show running containers
+        shell: pwsh
+        run: docker compose ps
