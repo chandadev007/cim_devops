@@ -139,9 +139,9 @@ public class ReconciliationRepository {
         int safePage = Math.max(1, page);
         int safeSize = size <= 0 ? 10 : size;
         int offset = (safePage - 1) * safeSize;
-        String safeStatus = (status == null || status.isBlank()) ? "''" : status.replaceAll("[^0-9,]", "");
-        if (safeStatus.isBlank()) {
-            safeStatus = "''";
+        String safeStatus = (status == null || status.isBlank()) ? null : status.replaceAll("[^0-9,]", "");
+        if (safeStatus != null && safeStatus.isBlank()) {
+            safeStatus = null;
         }
         String sql = "WITH\r\n" + //
                 "  MATCH_LIST AS\r\n" + //
@@ -224,7 +224,7 @@ public class ReconciliationRepository {
                 + //
                 "            AND ((TRIM(?) IS NULL) OR (X.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
                 "                                    OR (LOWER(X.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%')) \r\n" + //
-                "            AND ((TRIM(?) IS NULL) OR (X.STATUS_MATCH IN (" + safeStatus + ")))\r\n" + //
+                "            AND ((TRIM(?) IS NULL) OR (INSTR(',' || ? || ',', ',' || TO_CHAR(X.STATUS_MATCH) || ',') > 0))\r\n" + //
                 "            \r\n" + //
                 "      GROUP BY X.CUSTOMER_CIF\r\n" + //
                 ")Z\r\n" + //
@@ -247,13 +247,13 @@ public class ReconciliationRepository {
             map.put("t24ExposureValue", rs.getString("T24_EXPOSURE_VALUE"));
 
             return map;
-        }, reconcileDate, reconcileDate, search, search, search, status, offset, size);
+        }, reconcileDate, reconcileDate, search, search, search, safeStatus, safeStatus, offset, size);
     }
 
     public int countReconciliation(String search, String status, String reconcileDate) {
-        String safeStatus = (status == null || status.isBlank()) ? "''" : status.replaceAll("[^0-9,]", "");
-        if (safeStatus.isBlank()) {
-            safeStatus = "''";
+        String safeStatus = (status == null || status.isBlank()) ? null : status.replaceAll("[^0-9,]", "");
+        if (safeStatus != null && safeStatus.isBlank()) {
+            safeStatus = null;
         }
         String sql = "WITH\r\n" + //
                 "  MATCH_LIST AS\r\n" + //
@@ -336,14 +336,15 @@ public class ReconciliationRepository {
                 + //
                 "            AND ((TRIM(?) IS NULL) OR (X.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
                 "                                     OR (LOWER(X.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "            AND ((TRIM(?) IS NULL) OR (X.STATUS_MATCH IN (" + safeStatus + ")))\r\n" + //
+                "            AND ((TRIM(?) IS NULL) OR (INSTR(',' || ? || ',', ',' || TO_CHAR(X.STATUS_MATCH) || ',') > 0))\r\n" + //
                 "\r\n" + //
                 "      GROUP BY X.CUSTOMER_CIF\r\n" + //
                 ")Z ";
 
         try {
-            return jdbcTemplate.queryForObject(sql, Integer.class, reconcileDate, reconcileDate, search, search,
-                    search, status);
+            Integer count = jdbcTemplate.queryForObject(sql, Integer.class, reconcileDate, reconcileDate, search, search,
+                    search, safeStatus, safeStatus);
+            return count != null ? count : 0;
         } catch (Exception e) {
             log.error("Error executing countReconciliation: {}", e.getMessage(), e);
             return 0;
@@ -351,9 +352,9 @@ public class ReconciliationRepository {
     }
 
     public List<Map<String, Object>> reconcileDashboard(String search, String status, String reconcileDate) {
-        String safeStatus = (status == null || status.isBlank()) ? "''" : status.replaceAll("[^0-9,]", "");
-        if (safeStatus.isBlank()) {
-            safeStatus = "''";
+        String safeStatus = (status == null || status.isBlank()) ? null : status.replaceAll("[^0-9,]", "");
+        if (safeStatus != null && safeStatus.isBlank()) {
+            safeStatus = null;
         }
         String sql = "WITH\r\n" + //
                 "  MATCH_LIST AS\r\n" + //
@@ -441,7 +442,7 @@ public class ReconciliationRepository {
                 + //
                 "            AND ((TRIM(?) IS NULL) OR (X.CUSTOMER_CIF LIKE '%' || ? || '%')\r\n" + //
                 "                                     OR (LOWER(X.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%'))\r\n" + //
-                "            AND ((TRIM(?) IS NULL) OR (X.STATUS_MATCH IN (" + safeStatus + ")))\r\n" + //
+                "            AND ((TRIM(?) IS NULL) OR (INSTR(',' || ? || ',', ',' || TO_CHAR(X.STATUS_MATCH) || ',') > 0))\r\n" + //
                 "      GROUP BY X.CUSTOMER_CIF\r\n" + //
                 ")Z";
 
@@ -472,7 +473,7 @@ public class ReconciliationRepository {
 
             map.put("filterCounts", fillCount);
             return map;
-        }, reconcileDate, reconcileDate, search, search, search, status);
+        }, reconcileDate, reconcileDate, search, search, search, safeStatus, safeStatus);
     }
 
     public List<Map<String, Object>> getReconcileDetailByCif(String customerCif, String reconcileDate) {
@@ -614,8 +615,9 @@ public class ReconciliationRepository {
                 ")Z \r\n" + //
                 "";
 
-        return jdbcTemplate.queryForObject(sql, int.class, roleName, roleName, userId, roleName, unitCode, roleName,
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, roleName, roleName, userId, roleName, unitCode, roleName,
                 roleName, branch);
+        return count != null ? count : 0;
     }
 
     public List<Map<String, Object>> getDashbaordLastAction(String branchId, String unitCode, String roleName) {

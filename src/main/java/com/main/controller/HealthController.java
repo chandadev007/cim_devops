@@ -65,11 +65,16 @@ public class HealthController {
             long totalBytes = root.getTotalSpace();
             long usableBytes = root.getUsableSpace();
 
-            diskStatus.put("status", usableBytes > 10 * 1024 * 1024 ? "UP" : "DOWN");
+            boolean diskOk = usableBytes > 10 * 1024 * 1024;
+            diskStatus.put("status", diskOk ? "UP" : "DOWN");
             diskStatus.put("free", (freeBytes / (1024 * 1024)) + " MB");
             diskStatus.put("total", (totalBytes / (1024 * 1024)) + " MB");
+            if (!diskOk) {
+                overallHealthy = false;
+            }
         } catch (Exception e) {
             diskStatus.put("status", "UNKNOWN");
+            overallHealthy = false;
         }
         components.put("diskSpace", diskStatus);
 
@@ -77,7 +82,7 @@ public class HealthController {
         response.put("service", applicationName);
         response.put("timestamp", Instant.now().toString());
         response.put("components", components);
-        response.put("Message", "CIM health check up, fixed duplications");
+        response.put("Message", "CIM health check up, fixed duplications, fixed security issues and fixed reliability");
 
         HttpStatus httpStatus = overallHealthy ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE;
         return ResponseEntity.status(httpStatus).body(response);

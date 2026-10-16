@@ -230,8 +230,9 @@ public class BoxRepository {
                 "      AND ((TRIM(?) IS NULL) OR (T.STATUS = ?)) \r\n" + //
                 "      AND ((? = 'Admin') OR (? IN ('CSD_Inputter', 'CSD_Authorizer') AND T.BRANCH_ID = ?))";
 
-        return jdbcTemplate.queryForObject(sql, Integer.class, search, search, search, status, status, roleName,
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, search, search, search, status, status, roleName,
                 roleName, branchId);
+        return count != null ? count : 0;
     }
 
     public List<UserHistory> getUserHistoriesByBoxId(String boxId) {
