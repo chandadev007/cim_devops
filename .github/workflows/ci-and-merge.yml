@@ -1,5 +1,5 @@
 name: SonarQube, Auto-Merge & Notify
-
+# change to use cloudflare to public sonar qube
 on:
   push:
     branches:
