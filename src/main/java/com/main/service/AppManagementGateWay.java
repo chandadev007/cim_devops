@@ -2,6 +2,8 @@ package com.main.service;
 
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.main.client.AppManagementClient;
@@ -17,6 +19,8 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class AppManagementGateWay {
+
+    private static final Logger log = LoggerFactory.getLogger(AppManagementGateWay.class);
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final AppManagementClient appManagementClient;
@@ -111,7 +115,7 @@ public class AppManagementGateWay {
         } catch (feign.FeignException.InternalServerError e) {
             return utilities.buildErrorJson("App management gateway internal server error: " + e.getMessage());
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("App management gateway error", e);
             return utilities.buildErrorJson("App management gateway error: " + e.getMessage());
         }
     }

@@ -1074,7 +1074,7 @@ public class EnvelopeRepository {
                 "                             OR (LOWER(Z.REASON) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?)) ";
 
-        return jdbcTemplate.queryForObject(sql, Integer.class, roleName, roleName, unitCode, userId, roleName, unitCode,
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, roleName, roleName, unitCode, userId, roleName, unitCode,
                 roleName, userId, roleName, roleName,
                 branchId, userId, roleName, branchId, status, status, status, status, roleName, roleName, unitCode,
                 userId, roleName, unitCode, roleName, userId, roleName, roleName, branchId, userId, roleName, branchId,
@@ -1083,6 +1083,7 @@ public class EnvelopeRepository {
                 roleName, roleName, unitCode, userId, roleName, unitCode, roleName, userId, roleName, roleName,
                 branchId, userId, roleName, branchId, status, status, status, status,
                 search, search, search, search, search, search, search, search, type, type);
+        return count != null ? count : 0;
     }
 
     public List<Map<String, Object>> getEnvelopeListMyRequestsPage(int page, int size, String search, String roleName,
@@ -1484,7 +1485,7 @@ public class EnvelopeRepository {
                 "                             OR (LOWER(Z.REASON) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?)) ";
 
-        return jdbcTemplate.queryForObject(sql, Integer.class,
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class,
                 roleName, roleName, unitCode, userId, roleName, unitCode, roleName, userId, roleName, roleName,
                 branchId, userId, roleName, branchId, status, status, status, status, roleName, roleName, unitCode,
                 userId, roleName, unitCode, roleName, userId, roleName, roleName, branchId, userId, roleName,
@@ -1495,6 +1496,7 @@ public class EnvelopeRepository {
                 branchId, status, status, status, status, search, search, search, search, search, search, search,
                 search, type,
                 type);
+        return count != null ? count : 0;
     }
 
     public List<Map<String, Object>> getApprovalEnvelopePage(int page, int size, String search, String type,
@@ -1923,7 +1925,7 @@ public class EnvelopeRepository {
                 "               OR (LOWER(Z.REASON) LIKE '%' || LOWER(?) || '%')))\r\n" + //
                 "      AND ((TRIM(?) IS NULL) OR (Z.ENV_TYPE = ?)) ";
 
-        return jdbcTemplate.queryForObject(sql, Integer.class,
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class,
                 roleName, roleName, unitCode, roleName, roleName, roleName, branchId,
                 roleName, branchId, roleName, roleName, roleName, roleName, unitCode,
                 roleName, roleName, roleName, branchId, roleName, branchId,
@@ -1931,6 +1933,7 @@ public class EnvelopeRepository {
                 roleName, branchId, roleName, roleName, unitCode, roleName, roleName, roleName, branchId,
                 roleName, branchId, search, search, search, search, search, search, search, search,
                 type, type);
+        return count != null ? count : 0;
     }
 
     public List<Envelope> getEnvelopeByBoxId(int page, int size, String boxId) {
@@ -1963,7 +1966,8 @@ public class EnvelopeRepository {
                 "FROM CIM_ENVELOPE T " + //
                 "WHERE T.BOX_ID = ?  AND T.STATUS IN (10, 12)";
 
-        return jdbcTemplate.queryForObject(sql, Integer.class, boxId);
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, boxId);
+        return count != null ? count : 0;
     }
 
     public List<Map<String, String>> getUnitSelect(String search) {

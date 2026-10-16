@@ -616,9 +616,10 @@ public class StockCycleRepository {
                 "      AND ((TRIM(?) IS NULL) OR (TO_CHAR(T.END_DATE, 'YYYY-MM-DD') >= ?))\r\n" + //
                 "      AND (? IN ('Admin', 'RMD_Inputter', 'RMD_Authorizer') OR (? IN ('CSD_Inputter', 'CSD_Authorizer') AND T.BRANCH_ID = ?))";
 
-        return jdbcTemplate.queryForObject(sql, Integer.class, search, search, status, status, startDate, startDate,
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, search, search, status, status, startDate, startDate,
                 endDate, endDate, roleName, roleName,
                 branchId);
+        return count != null ? count : 0;
     }
 
     public StockCycle getCycleById(String cycleId) {
@@ -714,7 +715,8 @@ public class StockCycleRepository {
         String sql = "SELECT COUNT(*) AS COUNT_VALUE \r\n" + //
                 "FROM CIM_CYCLE_BOXES T\r\n" + //
                 "WHERE T.CYCLE_ID = ?";
-        return jdbcTemplate.queryForObject(sql, Integer.class, cycleId);
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, cycleId);
+        return count != null ? count : 0;
     }
 
     public List<Map<String, Object>> getCycleMemberByCycleId(String cycleId) {
@@ -822,8 +824,9 @@ public class StockCycleRepository {
                 "                              OR (LOWER(BOXES) LIKE '%' || LOWER(?) || '%')) \r\n" + //
                 "      AND ((? = 'Admin') OR (? = 'Scanner' AND CYCLE_ID IN (SELECT CYCLE_ID FROM CIM_CYCLE_MEMBERS WHERE MEMBER_ID = ?)))";
 
-        return jdbcTemplate.queryForObject(sql, Integer.class, fromDate, fromDate, toDate, toDate, search, search,
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, fromDate, fromDate, toDate, toDate, search, search,
                 search, roleName, roleName, userId);
+        return count != null ? count : 0;
     }
 
     public Map<String, Object> getMBDashboard(String search, String fromDate, String toDate, String roleName,
@@ -926,7 +929,8 @@ public class StockCycleRepository {
                 "  WHERE T.CYCLE_ID = ? AND BOX_ID = ? \r\n" + //
                 ")\r\n" + //
                 "";
-        return jdbcTemplate.queryForObject(sql, Integer.class, cycleId, boxId);
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, cycleId, boxId);
+        return count != null ? count : 0;
     }
 
     public List<Map<String, Object>> getListEnevelopeByBoxId(int page, int size, String cycleId, String boxId,
@@ -966,7 +970,8 @@ public class StockCycleRepository {
                 "                             OR (LOWER(T.CUSTOMER_CIF) LIKE '%' || LOWER(?) || '%')\r\n" + //
                 "                             OR (LOWER(T.CUSTOMER_NAME) LIKE '%' || LOWER(?) || '%'))";
 
-        return jdbcTemplate.queryForObject(sql, Integer.class, cycleId, boxId, search, search, search, search);
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, cycleId, boxId, search, search, search, search);
+        return count != null ? count : 0;
     }
 
     public Map<String, Object> getBoxByCycle(String cycleId, String boxId) {
