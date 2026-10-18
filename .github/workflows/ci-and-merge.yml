@@ -112,13 +112,19 @@ jobs:
         with:
           ref: main
 
+      - name: Remove old container (one-time cleanup for name conflict)
+        shell: cmd
+        run: |
+          docker rm -f cim-backend >nul 2>&1
+          exit /b 0
+
       - name: Build and start containers
         shell: cmd
         run: |
-          docker compose up -d --build
+          docker compose -p cim up -d --build --remove-orphans
           if errorlevel 1 exit /b 1
           docker image prune -f
 
       - name: Show running containers
         shell: cmd
-        run: docker compose ps
+        run: docker compose -p cim ps
