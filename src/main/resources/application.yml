@@ -36,6 +36,18 @@ spring:
 server:
   port: 8091
   address: 0.0.0.0
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    operations-sorter: method
+    tags-sorter: alpha
+    try-it-out-enabled: true
+
 feign:
   client:
     config:
