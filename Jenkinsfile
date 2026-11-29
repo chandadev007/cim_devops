@@ -41,7 +41,7 @@ pipeline {
         STACK_FILE      = 'docker-stack.yml'
 
         // Set to 'false' until a SonarQube server named "sonarqube" is configured in Jenkins
-        RUN_SONAR       = 'true'
+        RUN_SONAR       = 'false'
 
         SHORT_SHA       = "${env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'local'}"
     }
