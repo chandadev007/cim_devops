@@ -1,0 +1,17 @@
+- name: Install Docker packages
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2, curl]
+    state: present
+    update_cache: true
+
+- name: Enable and start Docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Allow the SSH user to run docker
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    groups: docker
+    append: true

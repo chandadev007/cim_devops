@@ -1,0 +1,13 @@
+# Install Docker on every node and form the Swarm cluster.
+#   ansible-playbook -i inventory.ini playbook.yml
+- name: Install Docker
+  hosts: swarm
+  become: true
+  roles:
+    - docker
+
+- name: Create / join Docker Swarm
+  hosts: swarm
+  become: true
+  roles:
+    - swarm
