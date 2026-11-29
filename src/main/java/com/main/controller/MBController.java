@@ -114,9 +114,9 @@ public class MBController {
             String cycleId = data.path("cycleId").asString();
             String boxId = data.path("boxId").asString();
             String envId = data.path("envId").asString();
-            String envNo = data.path("envNo").asString();
+            //String envNo = data.path("envNo").asString();
             String qrContent = data.path("qrContent").asString();
-            String comment = data.path("comment").asString();
+            //String comment = data.path("comment").asString();
 
             if (utilities.isBlank(cycleId)) {
                 return utilities.failure("Cycle id is required");
