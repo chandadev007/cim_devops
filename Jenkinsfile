@@ -14,7 +14,7 @@
 //
 // Jenkins credentials required (Manage Jenkins > Credentials):
 //   ghcr-registry      Username/Password  GitHub user + Personal Access Token (write:packages)
-//   swarm-manager-ssh  SSH private key    key for the Swarm leader (user below)
+//   swarm-leader-ssh  SSH private key    key for the Swarm leader (user below)
 // SonarQube server configured in Manage Jenkins > System with name "sonarqube"
 // (or set RUN_SONAR = 'false' below to skip the scan).
 // =====================================================================
@@ -184,7 +184,7 @@ def deployToSwarm(String stackName, String port, String replicas) {
     withCredentials([usernamePassword(credentialsId: 'ghcr-registry',
                                       usernameVariable: 'REG_USER',
                                       passwordVariable: 'REG_PASS')]) {
-        sshagent(credentials: ['swarm-manager-ssh']) {
+        sshagent(credentials: ['swarm-leader-ssh']) {
             sh """
                 SSH="ssh -o StrictHostKeyChecking=no ${SWARM_USER}@${SWARM_MANAGER}"
 
