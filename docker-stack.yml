@@ -16,6 +16,8 @@ services:
       - "${PUBLISHED_PORT:-8091}:8091"
     environment:
       TZ: Asia/Phnom_Penh
+      # Keep the JVM small enough for t3.micro (1 GB RAM per node)
+      CATALINA_OPTS: "-Xms256m -Xmx512m"
       # Override DB settings per environment if needed:
       # SPRING_DATASOURCE_APPLICATIONDB_URL: jdbc:oracle:thin:@//host:1521/SERVICE
       # SPRING_DATASOURCE_COLLATERALDB_URL: jdbc:oracle:thin:@//host:1521/SERVICE
@@ -50,7 +52,7 @@ services:
           - spread: node.id   # spread replicas across leader + worker
       resources:
         limits:
-          memory: 1G
+          memory: 768M
 
 networks:
   cim-net:

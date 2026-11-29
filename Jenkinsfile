@@ -5,16 +5,18 @@
 // https://github.com/chandadev007/cim_devops (GitHub Branch Source plugin).
 // Every GitFlow branch is built; what happens next depends on the branch:
 //
-//   feature/*  -> build + test + SonarQube scan
-//   develop    -> ... + docker build/scan/push + deploy STAGING stack (port 8092)
-//   release/*  -> ... + docker build/scan/push (release candidate image)
-//   hotfix/*   -> ... + docker build/scan/push (hotfix candidate image)
-//   main       -> ... + docker build/scan/push + deploy PRODUCTION stack (port 8091)
+//   feature/*, develop, release/*, hotfix/*, main
+//              -> build + unit test + SonarQube scan (CI only, no deploy)
+//   final      -> ... + docker build + Trivy scan + push image
+//                 + DEPLOY to Docker Swarm (stack "cim", port 8091)
+//
+// "final" is the deploy-only branch: merge main into final to release.
 //
 // Jenkins credentials required (Manage Jenkins > Credentials):
 //   ghcr-registry      Username/Password  GitHub user + Personal Access Token (write:packages)
 //   swarm-manager-ssh  SSH private key    key for the Swarm leader (user below)
-// SonarQube server configured in Manage Jenkins > System with name "sonarqube".
+// SonarQube server configured in Manage Jenkins > System with name "sonarqube"
+// (or set RUN_SONAR = 'false' below to skip the scan).
 // =====================================================================
 
 pipeline {
@@ -34,9 +36,12 @@ pipeline {
         IMAGE_NAME      = 'ghcr.io/chandadev007/cim-backend'
 
         // Docker Swarm leader (see README > Docker Swarm cluster)
-        SWARM_MANAGER   = '44.204.103.75'
+        SWARM_MANAGER   = '16.179.207.169'   // swarm-leader public IP (private 10.0.2.149)
         SWARM_USER      = 'ubuntu'
         STACK_FILE      = 'docker-stack.yml'
+
+        // Set to 'false' until a SonarQube server named "sonarqube" is configured in Jenkins
+        RUN_SONAR       = 'true'
 
         SHORT_SHA       = "${env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'local'}"
     }
@@ -48,24 +53,16 @@ pipeline {
             steps {
                 script {
                     def b = env.BRANCH_NAME ?: 'unknown'
-                    def allowed = (b == 'main' || b == 'develop' ||
+                    def allowed = (b == 'main' || b == 'develop' || b == 'final' ||
                                    b ==~ /^(feature|release|hotfix)\/.+/ ||
                                    b ==~ /^(MR|PR)-\d+$/)
                     if (!allowed) {
                         error "Branch '${b}' does not follow GitFlow naming " +
-                              "(main, develop, feature/*, release/*, hotfix/*)."
+                              "(main, develop, final, feature/*, release/*, hotfix/*)."
                     }
 
                     // Image tag per branch type
-                    if (b == 'main') {
-                        env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.SHORT_SHA}"
-                    } else if (b == 'develop') {
-                        env.IMAGE_TAG = "develop-${env.BUILD_NUMBER}"
-                    } else if (b.startsWith('release/') || b.startsWith('hotfix/')) {
-                        env.IMAGE_TAG = "${b.replace('/', '-')}-${env.BUILD_NUMBER}"
-                    } else {
-                        env.IMAGE_TAG = "ci-${env.BUILD_NUMBER}"
-                    }
+                    env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.SHORT_SHA}"
                     echo "Branch: ${b}  ->  image tag: ${env.IMAGE_TAG}"
                 }
             }
@@ -93,6 +90,7 @@ pipeline {
 
         // ---------------------------------------------------------------
         stage('SonarQube Scan') {
+            when { environment name: 'RUN_SONAR', value: 'true' }
             steps {
                 withSonarQubeEnv('sonarqube') {
                     sh './mvnw -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=cim'
@@ -101,6 +99,7 @@ pipeline {
         }
 
         stage('Quality Gate') {
+            when { environment name: 'RUN_SONAR', value: 'true' }
             steps {
                 timeout(time: 10, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
@@ -110,14 +109,14 @@ pipeline {
 
         // ---------------------------------------------------------------
         stage('Docker Build') {
-            when { anyOf { branch 'main'; branch 'develop'; branch 'release/*'; branch 'hotfix/*' } }
+            when { branch 'final' }
             steps {
                 sh 'docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .'
             }
         }
 
         stage('Container Scan') {
-            when { anyOf { branch 'main'; branch 'develop'; branch 'release/*'; branch 'hotfix/*' } }
+            when { branch 'final' }
             steps {
                 // Report-only. Change --exit-code to 1 to block on CRITICAL findings.
                 sh '''
@@ -130,7 +129,7 @@ pipeline {
         }
 
         stage('Push to Registry') {
-            when { anyOf { branch 'main'; branch 'develop'; branch 'release/*'; branch 'hotfix/*' } }
+            when { branch 'final' }
             steps {
                 withCredentials([usernamePassword(credentialsId: 'ghcr-registry',
                                                   usernameVariable: 'REG_USER',
@@ -138,29 +137,16 @@ pipeline {
                     sh '''
                         echo "$REG_PASS" | docker login ${REGISTRY} -u "$REG_USER" --password-stdin
                         docker push ${IMAGE_NAME}:${IMAGE_TAG}
+                        docker tag  ${IMAGE_NAME}:${IMAGE_TAG} ${IMAGE_NAME}:latest
+                        docker push ${IMAGE_NAME}:latest
                     '''
-                    script {
-                        if (env.BRANCH_NAME == 'main') {
-                            sh '''
-                                docker tag ${IMAGE_NAME}:${IMAGE_TAG} ${IMAGE_NAME}:latest
-                                docker push ${IMAGE_NAME}:latest
-                            '''
-                        }
-                    }
                 }
             }
         }
 
         // ---------------------------------------------------------------
-        stage('Deploy Staging (Swarm)') {
-            when { branch 'develop' }
-            steps {
-                deployToSwarm('cim-staging', '8092', '1')
-            }
-        }
-
-        stage('Deploy Production (Swarm)') {
-            when { branch 'main' }
+        stage('Deploy to Swarm') {
+            when { branch 'final' }
             steps {
                 deployToSwarm('cim', '8091', '2')
             }
