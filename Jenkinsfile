@@ -212,5 +212,3 @@ def deployToSwarm(String stackName, String port, String replicas) {
         echo "Health check failed for ${stackName}"; exit 1
     """
 }
-
-// increase volumn Jenkins server
