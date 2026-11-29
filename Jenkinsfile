@@ -118,13 +118,19 @@ pipeline {
         stage('Container Scan') {
             when { branch 'final' }
             steps {
-                // Report-only. Change --exit-code to 1 to block on CRITICAL findings.
-                sh '''
-                    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-                        aquasec/trivy:latest image --no-progress \
-                        --severity HIGH,CRITICAL --exit-code 0 \
-                        ${IMAGE_NAME}:${IMAGE_TAG}
-                '''
+                // Report-only: a scan problem marks the stage UNSTABLE but never blocks the deploy.
+                // The vulnerability DB is cached on the Jenkins host so it is downloaded only once.
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    sh '''
+                        mkdir -p $HOME/.cache/trivy
+                        docker run --rm \
+                            -v /var/run/docker.sock:/var/run/docker.sock \
+                            -v $HOME/.cache/trivy:/root/.cache/trivy \
+                            aquasec/trivy:latest image --no-progress \
+                            --scanners vuln --severity HIGH,CRITICAL --exit-code 0 \
+                            ${IMAGE_NAME}:${IMAGE_TAG}
+                    '''
+                }
             }
         }
 
@@ -155,7 +161,11 @@ pipeline {
 
     post {
         always {
-            sh 'docker image prune -f || true'
+            // Keep the Jenkins disk from filling up with old images / build cache
+            sh '''
+                docker image prune -af --filter "until=24h" || true
+                docker builder prune -af --filter "until=24h" || true
+            '''
         }
         success {
             echo "SUCCESS: ${env.BRANCH_NAME} #${env.BUILD_NUMBER} (${env.IMAGE_TAG})"
