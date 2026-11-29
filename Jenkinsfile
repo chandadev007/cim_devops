@@ -37,7 +37,7 @@ pipeline {
 
         // Docker Swarm leader (see README > Docker Swarm cluster)
         SWARM_MANAGER   = '16.179.207.169'   // swarm-leader public IP (private 10.0.2.149)
-        SWARM_USER      = ''
+        SWARM_USER      = 'ec2-user'
         STACK_FILE      = 'docker-stack.yml'
 
         // Set to 'false' until a SonarQube server named "sonarqube" is configured in Jenkins
