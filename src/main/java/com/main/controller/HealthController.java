@@ -33,7 +33,7 @@ public class HealthController {
         // this.collateralJdbcTemplate = collateralJdbcTemplate;
     }
 
-    @GetMapping({"/health", "/cim/health"})
+    @GetMapping({"/", "/health", "/cim/health"})
     public ResponseEntity<Map<String, Object>> healthCheck() {
         Map<String, Object> response = new LinkedHashMap<>();
         Map<String, Object> components = new LinkedHashMap<>();
@@ -82,7 +82,7 @@ public class HealthController {
         response.put("service", applicationName);
         response.put("timestamp", Instant.now().toString());
         response.put("components", components);
-        response.put("Message", "CIM health check up");
+        response.put("Message", "CIM health check up final project");
 
         HttpStatus httpStatus = overallHealthy ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE;
         return ResponseEntity.status(httpStatus).body(response);
